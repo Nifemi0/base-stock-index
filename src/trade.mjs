@@ -5,7 +5,7 @@
 // before it reaches the browser: the router must be Kyber's known router, the token
 // out must be the official Coinbase contract, the USDC in must match what was asked,
 // and nothing may carry ETH.
-import { ApiError, BASE_CHAIN_ID, USDC_BASE, USDC_DECIMALS, pad32 as pad, rpc } from "./base.mjs";
+import { ApiError, BASE_CHAIN_ID, USDC_BASE, USDC_DECIMALS, builderSuffix, pad32 as pad, rpc } from "./base.mjs";
 
 const KYBER = "https://aggregator-api.kyberswap.com/base/api/v1";
 export const KYBER_ROUTER = "0x6131B5fae19EA4f9D964eAc0408E4408b66337b5"; // MetaAggregationRouterV2
@@ -102,7 +102,9 @@ export async function buildBasketTrade({ legs, taker, slippageBps = 100 }, unive
   }
 
   const total = clean.reduce((s, l) => s + toUnits(l.usd), 0n);
-  const calls = [approveCall(KYBER_ROUTER, total), ...built.map((l) => l.call)];
+  // Every call carries basket's Builder Code; the dry run below runs them with it attached.
+  const suffix = builderSuffix();
+  const calls = [approveCall(KYBER_ROUTER, total), ...built.map((l) => l.call)].map((c) => ({ ...c, data: c.data + suffix }));
 
   // Dry-run the whole basket from the user's own address before they are asked to sign.
   const [usdcBalance, ethBalance] = await Promise.all([

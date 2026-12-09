@@ -24,3 +24,10 @@ test("refuses bad trade requests before touching the network", async () => {
   await refuses({ taker, legs: [{ symbol: "NVDAc", usd: 30_000 }] }, /caps a basket/);
   await refuses({ taker, slippageBps: 5000, legs: [{ symbol: "NVDAc", usd: 5 }] }, /Slippage/);
 });
+
+test("builder code suffix matches the Base docs example and ours", async () => {
+  const { builderSuffix } = await import("../src/base.mjs");
+  assert.equal("0x" + builderSuffix("bc_b7k3p9da"), "0x62635f62376b33703964610b0080218021802180218021802180218021");
+  assert.equal(builderSuffix("bc_wg4lsuqm"), "62635f7767346c7375716d0b0080218021802180218021802180218021");
+  assert.throws(() => builderSuffix("a,b"));
+});

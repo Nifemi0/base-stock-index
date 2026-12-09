@@ -50,4 +50,18 @@ export async function rpc(method, params) {
   throw new ApiError(`Base RPC ${method} failed: ${last}`, 502);
 }
 
-export const pad32 = (hex) => hex.replace(/^0x/, "").padStart(64, "0");
+// Base Builder Code (ERC-8021, schema 0): every call basket builds carries this suffix so its
+// volume is attributed to basket on the Base Dashboard. Contracts ignore trailing calldata.
+// Layout: code ASCII bytes, code length (1 byte), schema id 0x00, then the 16-byte 8021 marker.
+export const BUILDER_CODE = process.env.BUILDER_CODE ?? "bc_wg4lsuqm";
+const ERC8021_MARKER = "80218021802180218021802180218021";
+
+export function builderSuffix(code = BUILDER_CODE) {
+  if (!code) return "";
+  const bytes = [...new TextEncoder().encode(code)];
+  if (bytes.length > 255 || bytes.some((b) => b > 0x7f || b === 0x2c)) throw new Error(`Bad builder code: ${code}`);
+  const hex = (n) => n.toString(16).padStart(2, "0");
+  return bytes.map(hex).join("") + hex(bytes.length) + "00" + ERC8021_MARKER;
+}
+
+export const pad32 =(hex) => hex.replace(/^0x/, "").padStart(64, "0");
