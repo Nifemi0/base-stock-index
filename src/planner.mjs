@@ -160,8 +160,15 @@ export function planBasket(request, universe) {
   if (chosen.length === 0) return { understood: request, budget_usd: q.budget, picks: [], skipped, note: "No stock on the list fits this request." };
   if (q.count && chosen.length < q.count) note ||= `Only ${chosen.length} names on the list fit, not ${q.count}.`;
 
+  // Weight = how well it fits the request x how deep its pool is. Depth is relative to the
+  // basket's median pool and dampened (square root, clamped), so a thin pool gets a smaller
+  // slice to buy (less price impact) without one deep pool swallowing the basket.
   const allSame = chosen.every((x) => x.s === chosen[0].s);
-  const weights = roundWeights(chosen.map((x) => (q.equal || allSame ? 1 : x.s + 1)));
+  const depths = chosen.map((x) => liq(x.u)).filter((d) => d > 0).sort((a, b) => a - b);
+  const median = depths.length ? depths[Math.floor(depths.length / 2)] : 0;
+  const depthFactor = (u) => (!median ? 1 : liq(u) > 0 ? Math.min(1.6, Math.max(0.6, Math.sqrt(liq(u) / median))) : 0.6);
+  const weights = roundWeights(chosen.map((x) => (q.equal ? 1 : (allSame ? 1 : x.s + 1) * depthFactor(x.u))));
+  const top = Math.max(...weights), topSym = chosen[weights.indexOf(top)].u.symbol;
 
   const mainTheme = q.themes.find((t) => chosen.some((x) => PROFILES[x.u.symbol].tags.includes(t)));
   const picks = chosen.map((x, i) => {
@@ -178,12 +185,12 @@ export function planBasket(request, universe) {
     ? `${/^[aeiou]/i.test(label) ? "an" : "a"} ${label} basket of ${chosen.length} name${chosen.length > 1 ? "s" : ""}`
     : `a basket of ${chosen.map((x) => short(x.u.symbol)).join(" and ")}`;
   const lead = q.budget ? `$${q.budget.toLocaleString("en-US")} in ${what}` : what[0].toUpperCase() + what.slice(1);
-  const understood = `${lead}${out}${q.equal || allSame ? ", equal weight" : ", weighted by fit"}.`;
+  const understood = `${lead}${out}${q.equal ? ", equal weight" : allSame ? ", weighted by pool depth" : ", weighted by fit and pool depth"}.`;
 
   if (!note) {
     const thinnest = chosen.map((x) => x.u).filter((u) => liq(u) > 0).sort((a, b) => liq(a) - liq(b))[0];
     if (thinnest && liq(thinnest) < 200_000) note = `${thinnest.symbol} trades in a small pool on Base (about $${Math.round(liq(thinnest) / 1000)}k), so buy it in small pieces.`;
-    else if (weights[0] >= 40) note = `${chosen[0].u.symbol} is ${weights[0]}% of the basket, so this basket moves mostly with it.`;
+    else if (top >= 40) note = `${topSym} is ${top}% of the basket, so this basket moves mostly with it.`;
     else note = "Prices come from each stock's NAV feed on Base; the price you pay on an exchange can differ a little.";
   }
   return { understood, budget_usd: q.budget, picks, skipped, note };

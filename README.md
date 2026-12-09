@@ -26,10 +26,10 @@ Deploy with `vercel deploy --prod`. `vercel.json` copies the page into `public/`
 2. **Market data.** DexScreener supplies each stock's deepest pool on Base, its liquidity and its price, matched on the official contract only, so look-alike tokens never show up.
 3. **The pick.** Claude, or the rules engine, turns the request into names, weights and reasons. It sees only the live list. The server then:
    - drops anything not on the list,
-   - makes the weights add to 100,
+   - makes the weights add to 100 (the rules engine weights by fit and pool depth, so thin pools get smaller slices; the user can move weights with − and + on the receipt),
    - works out dollars and tokens from the onchain price,
    - leaves out pools too thin for the order size.
-4. **The buy.** The page connects a wallet (EIP-6963) and asks the server for a trade. The server returns unsigned calls only. It never holds keys or funds.
+4. **The buy.** The user picks a wallet: any installed extension (EIP-6963) or Sign in with Base (Base Account, no extension). The page asks the server for a trade. The server returns unsigned calls only. It never holds keys or funds.
    - Each stock is routed through KyberSwap. A route is refused if it:
      - goes anywhere but Kyber's router,
      - buys anything but the official contract,

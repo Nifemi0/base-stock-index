@@ -56,6 +56,19 @@
   .pill.ghost { background: transparent; color: var(--cream); border: 1px solid rgba(245, 246, 238, .35); }
   .nav-right { display: flex; gap: 10px; align-items: center; }
   #wallet-btn.on { font-family: var(--mono); font-size: 13px; }
+  .wallets { width: min(400px, calc(100vw - 32px)); padding: 0; border: 1px solid rgba(245, 246, 238, .16); border-radius: 16px; background: #101114; color: var(--cream); }
+  .wallets::backdrop { background: rgba(4, 7, 18, .7); backdrop-filter: blur(4px); }
+  .wallets form { padding: 22px; }
+  .wallets h4 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  .wallets .sub { margin: 0 0 16px; color: var(--ash); font-size: 13px; }
+  .wallets .w-opt { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px; margin-top: 8px; border: 1px solid rgba(245, 246, 238, .14); border-radius: 10px; background: rgba(255, 255, 255, .03); color: var(--cream); text-align: left; cursor: pointer; font: inherit; }
+  .wallets .w-opt:hover { border-color: #3358e0; background: rgba(51, 88, 224, .12); }
+  .wallets .w-opt img, .wallets .w-opt .w-ico { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+  .wallets .w-ico { display: grid; place-items: center; background: #0052ff; }
+  .wallets .w-opt b { display: block; font-weight: 600; font-size: 15px; }
+  .wallets .w-opt small { color: var(--ash); font-size: 12px; }
+  .wallets .w-none { color: var(--ash); font-size: 13px; margin: 14px 0 0; }
+  .wallets .w-close { margin-top: 16px; width: 100%; background: none; border: 0; color: var(--ash); font: inherit; font-size: 13px; cursor: pointer; }
   #wallet-btn.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5ad19a; box-shadow: 0 0 8px #5ad19a; }
   @media (max-width: 700px) { #nav-cta { display: none; } }
 
@@ -147,6 +160,12 @@
   .r-row .buy { display: inline-block; margin-top: 8px; padding: 5px 10px; border-radius: 6px; background: #16171a; color: #ecedd9; font: 600 11px var(--mono); letter-spacing: .04em; text-decoration: none; }
   .r-row .buy:hover { background: #3358e0; }
   .r-row .gap { color: #9a5b00; }
+  .r-row .wt { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+  .r-row .wt button { width: 18px; height: 18px; padding: 0; border: 1px solid #c3c5b2; border-radius: 4px; background: none; color: #3b3d38; font: 600 12px/1 var(--mono); cursor: pointer; }
+  .r-row .wt button:hover:not(:disabled) { background: #16171a; color: #ecedd9; border-color: #16171a; }
+  .r-row .wt button:disabled { opacity: .35; cursor: default; }
+  .r-row .wt b { min-width: 30px; text-align: center; font-weight: 600; color: #3b3d38; }
+  .r-edited { font: 11px var(--mono); color: #85877d; margin-top: 6px; }
   .receipt .r-foot { border-top: 1px solid #c3c5b2; margin-top: 6px; padding-top: 12px; display: flex; justify-content: space-between; gap: 12px; font: 11px var(--mono); color: #85877d; }
 
   .working { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
@@ -508,7 +527,7 @@ function render(b) {
       <div>
         <div class="sym">${esc(p.symbol)}<em>${esc(p.name)}</em>${p.stale ? `<span class="stale">stale</span>` : ""}</div>
         <div class="why">${esc(p.reason)}</div>
-        <div class="meta"><span style="color:${COLORS[i % COLORS.length]}">■</span> ${p.weightPct.toFixed(p.weightPct % 1 ? 1 : 0)}% · NAV ${usd(p.price)} · feed ${ago(p.ageMinutes)} ago · <a href="https://basescan.org/address/${esc(p.contract)}" target="_blank" rel="noopener">contract</a></div>
+        <div class="meta"><span style="color:${COLORS[i % COLORS.length]}">■</span> ${b.picks.length > 1 ? `<span class="wt"><button type="button" data-i="${i}" data-d="-1" aria-label="Less ${esc(p.symbol)}" ${p.weightPct <= STEP ? "disabled" : ""}>−</button><b>${fmtW(p.weightPct)}%</b><button type="button" data-i="${i}" data-d="1" aria-label="More ${esc(p.symbol)}" ${p.weightPct >= 100 - STEP ? "disabled" : ""}>+</button></span>` : `${fmtW(p.weightPct)}%`} · NAV ${usd(p.price)} · feed ${ago(p.ageMinutes)} ago · <a href="https://basescan.org/address/${esc(p.contract)}" target="_blank" rel="noopener">contract</a></div>
         ${p.market ? `<div class="meta">${esc(p.market.dex)} pool ${money(p.market.liquidityUsd)} · trades at ${usd(p.market.priceUsd)} <span class="${Math.abs(p.market.priceUsd / p.price - 1) > .01 ? "gap" : ""}">(${pct(p.market.priceUsd / p.price - 1)} vs NAV)</span></div>` : `<div class="meta">No trading pool found on Base</div>`}
       </div>
       <div class="amt">${p.usd != null ? usd(p.usd) + `<small>${p.tokens.toFixed(4)}</small>` : p.weightPct.toFixed(0) + "%"}
@@ -520,11 +539,38 @@ function render(b) {
       <div class="r-total">${total ? usd(total).replace("$", "$") : b.picks.length + " names"}<small>${total ? "USD" : ""}</small></div>
       <div class="bar">${bar}</div>
       ${rows}
+      ${b.edited ? `<div class="r-edited">Weights adjusted by you. Use − and + to change them.</div>` : ""}
       <div class="r-foot"><span>Priced on Base · Chainlink NAV</span><span>${esc(b.model)}</span></div>
     </div>`;
   lastBasket = b;
   $("buy-go")?.addEventListener("click", onBuy);
 }
+
+// Weight editing on the receipt: each click moves STEP points between this stock and
+// the largest other one (or back), so the basket always adds to 100.
+const STEP = 5;
+const fmtW = (w) => w.toFixed(w % 1 ? 1 : 0);
+$("result-receipt").addEventListener("click", (e) => {
+  const btn = e.target.closest(".wt button");
+  if (!btn || !lastBasket) return;
+  const picks = lastBasket.picks, i = Number(btn.dataset.i), d = Number(btn.dataset.d) * STEP;
+  const others = picks.map((p, j) => j).filter((j) => j !== i);
+  const k = d > 0
+    ? others.filter((j) => picks[j].weightPct > STEP).sort((a, b) => picks[b].weightPct - picks[a].weightPct)[0]
+    : others.sort((a, b) => picks[b].weightPct - picks[a].weightPct)[0];
+  if (k == null || picks[i].weightPct + d < STEP || picks[i].weightPct + d > 100 - STEP) return;
+  picks[i].weightPct += d; picks[k].weightPct -= d;
+  for (const p of picks) {
+    p.usd = lastBasket.budgetUsd ? (lastBasket.budgetUsd * p.weightPct) / 100 : p.usd;
+    p.tokens = p.usd != null ? p.usd / p.price : p.tokens;
+  }
+  // Keep what the user typed in the buy box; a fresh quote is needed for the new weights.
+  const amt = $("buy-amt")?.value, ok = $("buy-ok")?.checked;
+  quote = null;
+  render({ ...lastBasket, edited: true });
+  if (amt != null) $("buy-amt").value = amt;
+  if (ok) $("buy-ok").checked = true;
+});
 
 /* ---------- wallet + one-click buy ---------- */
 // Wallets announce themselves with EIP-6963; window.ethereum is the fallback.
@@ -539,11 +585,53 @@ let lastBasket = null, quote = null;
 const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function pickProvider() {
-  const pref = providers.find((p) => /coinbase/i.test(p.info.rdns)) ?? providers[0];
-  if (pref) return { provider: pref.provider, name: pref.info.name };
-  if (window.ethereum) return { provider: window.ethereum, name: "Wallet" };
-  return null;
+// Base Account ("Sign in with Base") needs no extension: a passkey smart wallet in a popup.
+// Its SDK loads only when picked. Pinned version from jsDelivr.
+const BASE_ACCOUNT_SDK = "https://cdn.jsdelivr.net/npm/@base-org/account@2.6.0/dist/base-account.min.js";
+let baseAccount = null;
+async function baseAccountProvider() {
+  if (baseAccount) return baseAccount;
+  if (!window.createBaseAccountSDK) {
+    await new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = BASE_ACCOUNT_SDK; s.crossOrigin = "anonymous";
+      s.onload = ok; s.onerror = () => fail(new Error("Couldn't load Sign in with Base. Check your connection and try again."));
+      document.head.appendChild(s);
+    });
+  }
+  baseAccount = window.createBaseAccountSDK({ appName: "basket", appChainIds: [8453] }).getProvider();
+  return baseAccount;
+}
+
+// Shows every wallet in the browser (EIP-6963) plus Base Account; resolves with the one picked.
+function chooseWallet() {
+  const dlg = $("wallets");
+  const opts = [
+    { key: "base", name: "Sign in with Base", sub: "Base Account · no extension needed", icon: `<span class="w-ico"><svg width="18" height="18" viewBox="0 0 18 18"><rect width="18" height="18" rx="3" fill="#fff"/></svg></span>` },
+    ...providers.map((p) => ({ key: p.info.uuid, name: p.info.name, sub: "Browser wallet", icon: p.info.icon ? `<img src="${esc(p.info.icon)}" alt="">` : `<span class="w-ico"></span>`, detail: p })),
+  ];
+  if (!providers.length && window.ethereum) opts.push({ key: "injected", name: "Browser wallet", sub: "Detected in this browser", icon: `<span class="w-ico"></span>`, injected: true });
+  $("wallet-list").innerHTML = opts.map((o) => `<button type="button" class="w-opt" data-key="${esc(o.key)}">${o.icon}<span><b>${esc(o.name)}</b><small>${esc(o.sub)}</small></span></button>`).join("")
+    + (providers.length ? "" : `<p class="w-none">No wallet extension found. Sign in with Base works without one.</p>`);
+  return new Promise((resolve, reject) => {
+    const pick = async (e) => {
+      const btn = e.target.closest(".w-opt");
+      if (!btn) return;
+      const o = opts.find((x) => x.key === btn.dataset.key);
+      cleanup(); dlg.close("picked");
+      try {
+        if (o.key === "base") resolve({ provider: await baseAccountProvider(), name: "Base Account" });
+        else if (o.injected) resolve({ provider: window.ethereum, name: "Browser wallet" });
+        else resolve({ provider: o.detail.provider, name: o.detail.info.name });
+      } catch (err) { reject(err); }
+    };
+    const closed = () => { if (dlg.returnValue !== "picked") { cleanup(); reject(new Error("No wallet picked.")); } };
+    const cleanup = () => { $("wallet-list").removeEventListener("click", pick); dlg.removeEventListener("close", closed); };
+    $("wallet-list").addEventListener("click", pick);
+    dlg.addEventListener("close", closed);
+    dlg.returnValue = "";
+    dlg.showModal();
+  });
 }
 
 function paintWallet() {
@@ -555,8 +643,7 @@ function paintWallet() {
 }
 
 async function connect() {
-  const p = pickProvider();
-  if (!p) throw new Error("No wallet found in this browser. Install Coinbase Wallet or MetaMask, then reload.");
+  const p = await chooseWallet();
   const [address] = await p.provider.request({ method: "eth_requestAccounts" });
   Object.assign(wallet, p, { address });
   p.provider.on?.("accountsChanged", (a) => { wallet.address = a[0] ?? null; quote = null; paintWallet(); });
@@ -575,7 +662,7 @@ async function toBase() {
 
 $("wallet-btn").addEventListener("click", async () => {
   if (wallet.address) { wallet.address = null; quote = null; return paintWallet(); }
-  try { await connect(); } catch (e) { alert(e.message); }
+  try { await connect(); } catch (e) { if (e.message !== "No wallet picked.") alert(e.message); }
 });
 
 const say = (html) => { $("buy-status").innerHTML = html; };
@@ -592,7 +679,7 @@ async function onBuy() {
     await getQuote();
   } catch (e) {
     say(`<span class="bad">${esc(e.shortMessage || e.message || "Something went wrong.")}</span>`);
-    quote = null; go.textContent = "Get quote";
+    quote = null; paintWallet();
   } finally { go.disabled = false; }
 }
 
@@ -700,5 +787,13 @@ loadShelf();
 // Buying is closed to US persons; the server checks the caller's country on every quote too.
 fetch("/api/region").then((r) => r.json()).then((r) => { buyingOpen = r.buyingOpen !== false; }).catch(() => {});
 </script>
+<dialog class="wallets" id="wallets" aria-labelledby="wallets-h">
+  <form method="dialog">
+    <h4 id="wallets-h">Connect a wallet</h4>
+    <p class="sub">Your wallet signs every trade. basket never holds your money.</p>
+    <div id="wallet-list"></div>
+    <button class="w-close" value="cancel">Cancel</button>
+  </form>
+</dialog>
 </body>
 </html>
