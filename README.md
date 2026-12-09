@@ -20,6 +20,25 @@ No keys are needed. Put `ANTHROPIC_API_KEY` in `.env` (see `.env.example`) and C
 
 Deploy with `vercel deploy --prod`. `vercel.json` copies the page into `public/` and sends `/api/*` to `api/index.mjs`, which runs the same handler as the local server. Base RPC calls fall back across public endpoints; set `BASE_RPC` (comma-separated) to use your own.
 
+## For AI agents
+
+Your own agent can do the research, on its own credits. Add basket as an MCP server:
+
+```
+https://basket-on-base.vercel.app/mcp
+```
+
+| Tool | What it does |
+|---|---|
+| `basket_list_stocks` | Every live stock: NAV, feed age, official contract, pool depth, price vs NAV |
+| `basket_check` | Checks the agent's picks, does the math, flags thin pools and stale feeds, returns a checkout link and a Bankr prompt |
+| `basket_suggest` | A first draft from basket's rules engine |
+| `basket_quote` | Routes and an onchain dry run for a wallet, nothing signed |
+
+The checkout link opens the basket on the site, where the user's own wallet signs. The Bankr prompt buys each leg from a Bankr wallet by official contract address. [`skills/basket/SKILL.md`](skills/basket/SKILL.md) is the same flow as a skill for Bankr and other agents, over plain HTTP (`POST /api/basket` with `{ "plan": … }`).
+
+The MCP server holds no keys and returns no transactions.
+
 ## How it works
 
 1. **The universe.** The server reads every Coinbase stock on Base that has a Chainlink NAV feed (13 today) and reads each price straight from the feed contract. Feeds older than 24 hours are flagged stale.
@@ -47,6 +66,9 @@ Deploy with `vercel deploy --prod`. `vercel.json` copies the page into `public/`
 |---|---|
 | `index.html` | The whole front end: prompt, receipt, one-click buy, the shelf |
 | `src/app.mjs` | The request handler: `GET /api/universe`, `GET /api/region`, `POST /api/basket`, `POST /api/trade`, and the US block |
+| `src/mcp.mjs` | The MCP server for agents |
+| `src/plans.mjs` | Checks baskets other agents build; checkout links; Bankr prompts |
+| `skills/basket/SKILL.md` | The agent skill (Bankr and others) |
 | `src/server.mjs` | Local server around the handler |
 | `api/index.mjs` | Vercel function around the same handler |
 | `src/base.mjs` | Base constants, the JSON-RPC client, the stale rule, `ApiError` |

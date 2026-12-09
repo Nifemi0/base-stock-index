@@ -3,6 +3,6 @@
   "framework": null,
   "buildCommand": "mkdir -p public && cp index.html public/index.html",
   "outputDirectory": "public",
-  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }],
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api/index" }, { "source": "/mcp", "destination": "/api/index" }],
   "functions": { "api/index.mjs": { "maxDuration": 60 } }
 }

@@ -503,6 +503,7 @@ function render(b) {
     <div class="eyebrow">${b.picks.length} names${total ? " · " + usd(total) : ""}</div>
     <h3>${esc(b.understood)}</h3>
     ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}
+    ${b.warnings?.length ? `<p class="left-out">Check first: ${b.warnings.map(esc).join(" · ")}</p>` : ""}
     ${b.skipped.length ? `<p class="left-out">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</p>` : ""}
     ${buyingOpen ? `<div class="buybox" id="buybox">
       <h4>Buy the whole basket</h4>
@@ -785,7 +786,24 @@ $("closer").addEventListener("click", (e) => { e.preventDefault(); scrollTo({ to
 
 loadShelf();
 // Buying is closed to US persons; the server checks the caller's country on every quote too.
-fetch("/api/region").then((r) => r.json()).then((r) => { buyingOpen = r.buyingOpen !== false; }).catch(() => {});
+const region = fetch("/api/region").then((r) => r.json()).then((r) => { buyingOpen = r.buyingOpen !== false; }).catch(() => {});
+
+// Checkout links (…/?b=…) carry a basket another agent built over MCP: check it and show it ready to buy.
+const checkout = new URLSearchParams(location.search).get("b");
+if (checkout) (async () => {
+  const label = "Checking your agent's basket";
+  working(2, label);
+  showSection();
+  try {
+    await region;
+    const res = await fetch("/api/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ checkout }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong.");
+    render(data);
+  } catch (err) {
+    $("result-copy").innerHTML = `<h3>${label}</h3><div class="err">${esc(err.message)}</div>`;
+  }
+})();
 </script>
 <dialog class="wallets" id="wallets" aria-labelledby="wallets-h">
   <form method="dialog">

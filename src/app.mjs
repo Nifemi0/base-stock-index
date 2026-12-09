@@ -2,6 +2,8 @@
 //   GET  /api/universe  live NAV for every Coinbase stock on Base with a feed
 //   GET  /api/region    whether buying is open from the caller's country
 //   POST /api/basket    { request } -> a basket built by the agent
+//                       { plan } or { checkout } -> a basket another agent built, checked
+//   POST /mcp           MCP (Streamable HTTP, stateless) for AI agents; see src/mcp.mjs
 //   POST /api/trade     { legs: [{symbol, usd}], taker, slippageBps } -> unsigned calls for the user's wallet
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -12,6 +14,8 @@ import { readMarkets } from "./market.mjs";
 import { askAgent } from "./agent.mjs";
 import { buildBasketTrade } from "./trade.mjs";
 import { ApiError } from "./base.mjs";
+import { checkPlan, readCheckout } from "./plans.mjs";
+import { handleMcp } from "./mcp.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const UNIVERSE_TTL_MS = 5 * 60 * 1000;
@@ -67,8 +71,16 @@ export async function handler(req, res) {
 
     if (url.pathname === "/api/region" && req.method === "GET") return send(res, 200, region(req));
 
+    if (url.pathname === "/mcp") return handleMcp(req, res, { universe: async () => (await universe()).rows });
+
     if (url.pathname === "/api/basket" && req.method === "POST") {
       const body = await readJson(req);
+      // A basket another agent built (API or checkout link): check it rather than build one.
+      if (body.plan || body.checkout) {
+        const u = await universe();
+        const plan = body.plan ?? readCheckout(body.checkout);
+        return send(res, 200, { ...checkPlan(plan, u.rows), pricesReadAt: new Date(u.at).toISOString() });
+      }
       const request = String(body.request ?? "").trim();
       if (!request) throw new ApiError("Say what you want in the basket.", 400);
       if (request.length > MAX_REQUEST_CHARS) throw new ApiError(`Keep it under ${MAX_REQUEST_CHARS} characters.`, 400);
