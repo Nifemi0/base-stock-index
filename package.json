@@ -6,10 +6,15 @@
   "type": "module",
   "scripts": {
     "snapshot": "node src/snapshot.mjs",
-    "test": "node --test test/index-math.test.mjs"
+    "test": "node --test test/index-math.test.mjs test/agent.test.mjs",
+    "start": "node src/server.mjs"
   },
   "engines": {
     "node": ">=18"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "zod": "^4.6.7"
+  }
 }

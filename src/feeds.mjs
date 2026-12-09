@@ -10,13 +10,18 @@ export const BASKET = ["NVDAc", "AAPLc", "MSFTc", "GOOGLc", "AMZNc", "METAc", "T
 const SEL_DECIMALS = "0x313ce567"; // decimals()
 const SEL_LATEST_ROUND = "0xfeaf968c"; // latestRoundData()
 
-async function rpcCall(to, data) {
+async function rpcCall(to, data, attempt = 0) {
   const res = await fetch(BASE_RPC, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
   });
   const json = await res.json();
+  if (json.error?.code === -32007 && attempt < 4) {
+    // Rate limited by the public RPC: back off and retry.
+    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    return rpcCall(to, data, attempt + 1);
+  }
   if (json.error || !json.result) throw new Error(`eth_call failed for ${to}: ${JSON.stringify(json.error ?? json)}`);
   return json.result;
 }
@@ -38,33 +43,44 @@ async function fetchNavFeeds() {
   return json.nav_feeds;
 }
 
-// Returns { symbol, contract, price, updatedAt } for each basket name that has a feed.
-export async function readBasketPrices(now = Date.now()) {
+async function readFeed(token, feed, now) {
+  const decimals = parseInt(await rpcCall(feed.nav_feed_address, SEL_DECIMALS), 16);
+  const raw = await rpcCall(feed.nav_feed_address, SEL_LATEST_ROUND);
+  const answer = BigInt("0x" + raw.slice(2 + 64, 2 + 128));
+  const updatedAtSec = parseInt(raw.slice(2 + 192, 2 + 256), 16);
+  return {
+    symbol: token.symbol,
+    name: token.name,
+    icon: token.icon_url ?? null,
+    contract: token.contract_address,
+    feed: feed.nav_feed_address,
+    price: Number(answer) / 10 ** decimals,
+    updatedAt: new Date(updatedAtSec * 1000).toISOString(),
+    ageMinutes: Math.round((now / 1000 - updatedAtSec) / 60),
+  };
+}
+
+// Every Coinbase tokenized stock on Base that has a NAV feed, with its live price.
+export async function readUniverse(now = Date.now()) {
   const [tokens, feeds] = await Promise.all([fetchAllTokens(), fetchNavFeeds()]);
-  const bySymbol = new Map(tokens.map((t) => [t.symbol, t]));
   const feedByContract = new Map(feeds.map((f) => [f.contract_address.toLowerCase(), f]));
-
+  const priced = tokens.filter((t) => feedByContract.has(t.contract_address.toLowerCase()));
+  // The public Base RPC allows about 25 calls a second; two calls per feed, four feeds at a time.
   const out = [];
-  for (const symbol of BASKET) {
-    const token = bySymbol.get(symbol);
-    if (!token) throw new Error(`Basket name ${symbol} is not in Coinbase's token list`);
-    const feed = feedByContract.get(token.contract_address.toLowerCase());
-    if (!feed) throw new Error(`No NAV feed for ${symbol}`);
-
-    const decimals = parseInt(await rpcCall(feed.nav_feed_address, SEL_DECIMALS), 16);
-    const raw = await rpcCall(feed.nav_feed_address, SEL_LATEST_ROUND);
-    const answer = BigInt("0x" + raw.slice(2 + 64, 2 + 128));
-    const updatedAtSec = parseInt(raw.slice(2 + 192, 2 + 256), 16);
-    const price = Number(answer) / 10 ** decimals;
-
-    out.push({
-      symbol,
-      contract: token.contract_address,
-      feed: feed.nav_feed_address,
-      price,
-      updatedAt: new Date(updatedAtSec * 1000).toISOString(),
-      ageMinutes: Math.round((now / 1000 - updatedAtSec) / 60),
-    });
+  for (let i = 0; i < priced.length; i += 4) {
+    const batch = priced.slice(i, i + 4);
+    out.push(...(await Promise.all(batch.map((t) => readFeed(t, feedByContract.get(t.contract_address.toLowerCase()), now)))));
   }
-  return out;
+  return out.sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+// The fixed index basket, in BASKET order. Throws if a name lost its feed.
+export async function readBasketPrices(now = Date.now()) {
+  const universe = await readUniverse(now);
+  const bySymbol = new Map(universe.map((u) => [u.symbol, u]));
+  return BASKET.map((symbol) => {
+    const row = bySymbol.get(symbol);
+    if (!row) throw new Error(`No NAV feed for basket name ${symbol}`);
+    return row;
+  });
 }

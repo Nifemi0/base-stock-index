@@ -3,205 +3,261 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Base Stock Index · Coinbase tokenized stocks on Base</title>
+<title>Basket Agent · Stocks on Base, picked for you</title>
 <style>
   :root {
-    --bg: #07110f;
-    --panel: #0d1a17;
-    --ink: #e9f2ee;
-    --muted: #8aa39b;
-    --line: #1e332d;
-    --accent: #7ee0a8;
-    --warn: #f5c26b;
+    --paper: #f6f4ef;
+    --card: #ffffff;
+    --ink: #121417;
+    --muted: #6b6f76;
+    --line: #e3e0d8;
+    --blue: #1f4dff;
+    --blue-soft: #e8edff;
+    --warn: #b86e00;
+    --warn-soft: #fff4e0;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  a { color: var(--accent); }
-  header {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 20px 32px; border-bottom: 1px solid var(--line);
-  }
-  header .brand { font-weight: 700; letter-spacing: .02em; }
-  header nav a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
-  .hero { padding: 80px 0 56px; }
-  .hero h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.02; margin: 0 0 18px; letter-spacing: -.02em; }
-  .hero p.lede { color: var(--muted); font-size: 20px; max-width: 640px; margin: 0 0 28px; }
-  .stat-row { display: flex; gap: 32px; flex-wrap: wrap; margin-top: 8px; }
-  .stat .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
-  .stat .value { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .pill {
-    display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px;
-    border: 1px solid var(--line); color: var(--muted);
-  }
-  .pill.warn { color: var(--warn); border-color: var(--warn); }
-  section { padding: 48px 0; border-top: 1px solid var(--line); }
-  section h2 { font-size: 28px; margin: 0 0 12px; letter-spacing: -.01em; }
-  section .sub { color: var(--muted); margin: 0 0 24px; max-width: 680px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
-  #chart { width: 100%; height: 320px; display: block; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 15px; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-  td.num, th.num { text-align: right; }
-  .stale { color: var(--warn); font-size: 12px; }
-  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  .steps .card h3 { margin: 0 0 8px; font-size: 18px; }
-  .steps .card p { margin: 0; color: var(--muted); font-size: 15px; }
-  .num-badge { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; }
-  .notice {
-    border: 1px solid var(--warn); border-radius: 14px; padding: 20px 24px;
-    color: var(--ink); background: rgba(245, 194, 107, .06);
-  }
-  .notice strong { color: var(--warn); }
-  footer { padding: 32px 0 56px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
-  @media (max-width: 760px) {
-    .steps { grid-template-columns: 1fr; }
-    header nav { display: none; }
-    .hero { padding-top: 48px; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--blue); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+  header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+  .brand .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--blue); }
+  .live { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: #18a957; box-shadow: 0 0 0 0 rgba(24,169,87,.5); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(24,169,87,0); } 100% { box-shadow: 0 0 0 0 rgba(24,169,87,0); } }
+
+  .hero { padding: 56px 0 24px; }
+  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.02; letter-spacing: -.03em; margin: 0 0 14px; max-width: 760px; }
+  .hero h1 em { font-style: normal; color: var(--blue); }
+  .hero p { color: var(--muted); font-size: 19px; margin: 0 0 32px; max-width: 620px; }
+
+  .ask { background: var(--card); border: 1.5px solid var(--ink); border-radius: 18px; padding: 8px 8px 8px 20px; display: flex; gap: 10px; align-items: flex-end; box-shadow: 6px 6px 0 var(--ink); }
+  .ask textarea { flex: 1; border: 0; outline: 0; resize: none; font: inherit; font-size: 19px; padding: 12px 0; min-height: 52px; background: transparent; color: var(--ink); }
+  .ask button { border: 0; background: var(--blue); color: #fff; font: inherit; font-weight: 600; padding: 14px 22px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+  .ask button:disabled { opacity: .5; cursor: wait; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .chips button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
+  .chips button:hover { border-color: var(--ink); }
+
+  #result { margin: 40px 0 8px; }
+  .working { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .working ol { margin: 0; padding: 0; list-style: none; }
+  .working li { padding: 6px 0; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .working li.on { color: var(--ink); }
+  .working li.done { color: var(--ink); }
+  .working li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
+  .working li.on::before { border-color: var(--blue); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .working li.done::before { background: var(--blue); border-color: var(--blue); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 18px; padding: 20px 24px; color: var(--ink); }
+
+  .basket { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .basket .top { padding: 24px 24px 18px; }
+  .basket .understood { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; }
+  .basket h2 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
+  .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 18px 0 0; gap: 2px; }
+  .bar span { display: block; height: 100%; }
+  .rows { border-top: 1px solid var(--line); }
+  .row { display: grid; grid-template-columns: 40px 1fr 90px 110px; gap: 14px; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+  .row img, .row .ph { width: 40px; height: 40px; border-radius: 10px; background: var(--paper); object-fit: contain; }
+  .row .sym { font-weight: 700; }
+  .row .sym small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .row .why { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .row .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .row .meta a { color: var(--muted); }
+  .row .pct { font-family: var(--mono); font-size: 22px; font-weight: 600; text-align: right; }
+  .row .usd { text-align: right; font-family: var(--mono); font-size: 14px; }
+  .row .usd small { display: block; color: var(--muted); font-size: 12px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; font-weight: 600; }
+  .note { margin: 0; padding: 18px 24px; background: var(--blue-soft); font-size: 15px; }
+  .note b { color: var(--blue); }
+  .skipped { padding: 14px 24px 18px; font-size: 14px; color: var(--muted); }
+  .skipped b { color: var(--ink); font-weight: 600; }
+  .foot { padding: 14px 24px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); font-family: var(--mono); }
+
+  section { padding: 56px 0 8px; }
+  section h3 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  section .sub { color: var(--muted); margin: 0 0 20px; }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .tile:hover { border-color: var(--ink); }
+  .tile .head { display: flex; gap: 10px; align-items: center; }
+  .tile img, .tile .ph { width: 28px; height: 28px; border-radius: 7px; background: var(--paper); object-fit: contain; }
+  .tile .sym { font-weight: 700; }
+  .tile .co { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 8px; }
+  .tile .px { font-family: var(--mono); font-size: 15px; margin-top: 2px; }
+  .tile .age { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .tile .age.stale { color: var(--warn); }
+
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .how div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .how b { display: block; margin-bottom: 4px; }
+  .how p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  footer { padding: 48px 0 56px; color: var(--muted); font-size: 13px; }
+  footer p { max-width: 700px; }
+
+  @media (max-width: 640px) {
+    .row { grid-template-columns: 36px 1fr 70px; }
+    .row .usd { grid-column: 2 / 4; text-align: left; }
+    .row .usd small { display: inline; margin-left: 8px; }
+    .how { grid-template-columns: 1fr; }
+    .ask { flex-direction: column; align-items: stretch; padding: 12px; }
   }
 </style>
 </head>
 <body>
-
-<header>
-  <div class="brand">Base Stock Index</div>
-  <nav>
-    <a href="#index">Index</a>
-    <a href="#basket">Basket</a>
-    <a href="#method">Method</a>
-    <a href="#disclaimer">Disclaimer</a>
-  </nav>
-</header>
-
-<main class="wrap">
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span> Basket Agent</div>
+    <div class="live"><i></i><span id="live">Reading prices on Base…</span></div>
+  </header>
 
   <div class="hero">
-    <h1>One index for the Coinbase stocks on Base.</h1>
-    <p class="lede">An equal-weighted index of ten tokenized US stocks, computed from the Chainlink NAV feeds that Coinbase publishes on Base. Informational only.</p>
-    <div class="stat-row">
-      <div class="stat"><div class="label">Index level</div><div class="value" id="level">–</div></div>
-      <div class="stat"><div class="label">Names in basket</div><div class="value" id="count">–</div></div>
-      <div class="stat"><div class="label">Last snapshot</div><div class="value" style="font-size:20px" id="asof">–</div></div>
+    <h1>Say what you want to own. Get a basket of <em>real stocks on Base</em>.</h1>
+    <p>An agent picks from the Coinbase tokenized stocks live on Base, sets the weights, and tells you why. Every price comes from an onchain feed, read the moment you ask.</p>
+
+    <form class="ask" id="ask">
+      <textarea id="q" rows="1" maxlength="500" placeholder="e.g. $500 into the companies building AI"></textarea>
+      <button id="go" type="submit">Build basket</button>
+    </form>
+    <div class="chips" id="chips">
+      <button type="button">$500 into the companies building AI</button>
+      <button type="button">Big tech, equal weight, $1,000</button>
+      <button type="button">Bitcoin exposure without holding bitcoin</button>
+      <button type="button">$250, nothing that's mostly a chip company</button>
     </div>
   </div>
 
-  <section id="index">
-    <h2>Index level</h2>
-    <p class="sub">Base 100 at the first snapshot. Each step moves the index by the average return of the names whose feeds were fresh at both points.</p>
-    <div class="card">
-      <svg id="chart" viewBox="0 0 1000 320" preserveAspectRatio="none" role="img" aria-label="Index level over time"></svg>
-      <p class="sub" id="chart-note" style="margin:12px 0 0"></p>
-    </div>
-  </section>
+  <div id="result" aria-live="polite"></div>
 
-  <section id="basket">
-    <h2>The basket</h2>
-    <p class="sub">Ten names, equal-weighted. Each row links to the token contract on Base. Feeds older than 24 hours are flagged, because US markets are closed outside trading hours.</p>
-    <div class="card">
-      <table>
-        <thead><tr><th>Token</th><th class="num">NAV (USD)</th><th class="num">Feed age</th><th>Contract on Base</th></tr></thead>
-        <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
-      </table>
-    </div>
+  <section>
+    <h3>What the agent can pick from</h3>
+    <p class="sub">Every Coinbase stock on Base with a live price feed. Tap one to ask about it.</p>
+    <div class="shelf" id="shelf"></div>
   </section>
 
   <section>
-    <h2>How it works</h2>
-    <p class="sub">Three steps, all visible in the data.</p>
-    <div class="steps">
-      <div class="card">
-        <div class="num-badge">01</div>
-        <h3>Read the feeds</h3>
-        <p>Each name's NAV comes straight from its Chainlink feed on Base, the same feed Coinbase publishes.</p>
-      </div>
-      <div class="card">
-        <div class="num-badge">02</div>
-        <h3>Compute the index</h3>
-        <p>Equal-weighted returns, chain-linked from base 100. A stale feed is left out of that step, never carried forward.</p>
-      </div>
-      <div class="card">
-        <div class="num-badge">03</div>
-        <h3>Publish a snapshot</h3>
-        <p>Each run appends a timestamped snapshot. The page shows the full series, so every number can be traced back.</p>
-      </div>
+    <h3>How it works</h3>
+    <div class="how">
+      <div><b>1. Live prices</b><p>The server reads each stock's NAV from its Chainlink feed on Base. Feeds older than 24 hours are marked stale.</p></div>
+      <div><b>2. The agent picks</b><p>Claude reads your request and the list, picks names and weights, and writes a reason for each one. It can't add names that aren't on the list.</p></div>
+      <div><b>3. We check the math</b><p>The server drops anything not on the list, makes weights add to 100, and works out dollars and token amounts from the onchain price.</p></div>
     </div>
   </section>
 
-  <section id="method">
-    <h2>Method</h2>
-    <div class="card">
-      <p style="margin-top:0">Level<sub>0</sub> = 100. Level<sub>t</sub> = Level<sub>t−1</sub> × (1 + mean of r<sub>i,t</sub>), where r<sub>i,t</sub> is each name's return between two snapshots. Only names with fresh feeds at both points are included.</p>
-      <p style="margin-bottom:0">The basket is fixed and not rebalanced, so weights drift over time. Changes to the basket will be published with the date they take effect.</p>
-    </div>
-  </section>
-
-  <section id="disclaimer">
-    <h2>Disclaimer</h2>
-    <div class="notice">
-      <p style="margin-top:0"><strong>Informational only.</strong> This page is not an offer to sell or buy any security, token, or index product, and it is not investment advice. The index is a calculation shown for research and education.</p>
-      <p>The tokens tracked here are issued by Coinbase Onchain SPV Ltd under ADGM authorization and offered outside the United States. <strong>This index is not available to US users.</strong></p>
-      <p style="margin-bottom:0">Feeds can be stale, delayed, or wrong. Check the contract and the feed on Basescan before relying on any number here.</p>
-    </div>
-  </section>
-
-</main>
-
-<footer>
-  <div class="wrap">
-    Data: Coinbase tokenized stocks API and Chainlink NAV feeds on Base. Source code and snapshots in this repository.
-  </div>
-</footer>
+  <footer>
+    <p><b>Not investment advice.</b> Baskets are suggestions from an AI agent, for information only. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Check contracts on Basescan before you trade.</p>
+  </footer>
+</div>
 
 <script>
-(async () => {
-  const fmt = (n, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-  const res = await fetch("data/index.json");
-  const data = await res.json();
-  const { latest, feeds, series } = data;
+const COLORS = ["#1f4dff", "#ff5a36", "#14a37f", "#f2b705", "#8a3ffc", "#e0218a", "#0aa1c4", "#6b6f76"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 10 ? 4 : 2 });
+const ago = (m) => m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+const icon = (r, cls = "") => r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy">` : `<span class="ph"></span>`;
 
-  document.getElementById("level").textContent = fmt(latest.level, 2);
-  document.getElementById("count").textContent = String(data.basket.length);
-  document.getElementById("asof").textContent = new Date(latest.at).toUTCString().replace(" GMT", " UTC");
+async function loadShelf() {
+  try {
+    const res = await fetch("/api/universe");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    $("live").textContent = `${data.names.length} stocks live on Base`;
+    $("shelf").innerHTML = data.names.map((n) => `
+      <button class="tile" type="button" data-sym="${esc(n.symbol)}" data-co="${esc(n.name)}">
+        <div class="head">${icon(n)}<span class="sym">${esc(n.symbol)}</span></div>
+        <div class="co">${esc(n.name)}</div>
+        <div class="px">${usd(n.price)}</div>
+        <div class="age ${n.ageMinutes > 1440 ? "stale" : ""}">updated ${ago(n.ageMinutes)}</div>
+      </button>`).join("");
+  } catch (e) {
+    $("live").textContent = "Couldn't read prices on Base";
+  }
+}
 
-  // Chart
-  const svg = document.getElementById("chart");
-  const vals = series.map(s => s.level);
-  const min = Math.min(...vals), max = Math.max(...vals);
-  const pad = (max - min) * 0.1 || 1;
-  const lo = min - pad, hi = max + pad;
-  const x = i => series.length === 1 ? 500 : (i / (series.length - 1)) * 1000;
-  const y = v => 320 - ((v - lo) / (hi - lo)) * 300 - 10;
-  const pts = series.map((s, i) => `${x(i).toFixed(1)},${y(s.level).toFixed(1)}`).join(" ");
-  svg.innerHTML = `
-    <line x1="0" y1="${y(100).toFixed(1)}" x2="1000" y2="${y(100).toFixed(1)}" stroke="#1e332d" stroke-dasharray="4 6"/>
-    <polyline fill="none" stroke="#7ee0a8" stroke-width="3" vector-effect="non-scaling-stroke" points="${pts}"/>
-    ${series.map((s, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(s.level).toFixed(1)}" r="4" fill="#7ee0a8"/>`).join("")}
-  `;
-  document.getElementById("chart-note").textContent =
-    series.length === 1
-      ? "One snapshot so far. The line fills in as the snapshot job runs over time."
-      : `${series.length} snapshots, from ${new Date(series[0].at).toUTCString()} to ${new Date(latest.at).toUTCString()}.`;
-
-  // Basket table
-  const rows = feeds.map(f => {
-    const stale = f.ageMinutes > 24 * 60;
-    const age = f.ageMinutes < 60 ? `${f.ageMinutes} min` : `${(f.ageMinutes / 60).toFixed(1)} h`;
-    return `<tr>
-      <td><strong>${f.symbol}</strong></td>
-      <td class="num">${fmt(f.price, 2)}</td>
-      <td class="num">${age}${stale ? ' <span class="stale">· stale</span>' : ""}</td>
-      <td><a href="https://basescan.org/address/${f.contract}" target="_blank" rel="noopener">${f.contract.slice(0, 10)}…${f.contract.slice(-4)}</a></td>
-    </tr>`;
-  });
-  document.getElementById("rows").innerHTML = rows.join("");
-})().catch(err => {
-  document.getElementById("rows").innerHTML = `<tr><td colspan="4">Could not load data/index.json: ${err.message}</td></tr>`;
+$("shelf").addEventListener("click", (e) => {
+  const t = e.target.closest(".tile");
+  if (!t) return;
+  $("q").value = `A basket built around ${t.dataset.co} (${t.dataset.sym}), plus what fits next to it`;
+  $("q").focus();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
-</script>
 
+$("chips").addEventListener("click", (e) => {
+  if (e.target.tagName !== "BUTTON") return;
+  $("q").value = e.target.textContent;
+  $("ask").requestSubmit();
+});
+
+$("q").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ask").requestSubmit(); }
+});
+
+function working(step) {
+  const steps = ["Reading price feeds on Base", "Agent is picking names and weights", "Checking the math"];
+  $("result").innerHTML = `<div class="working"><ol>${steps.map((s, i) =>
+    `<li class="${i < step ? "done" : i === step ? "on" : ""}">${s}</li>`).join("")}</ol></div>`;
+}
+
+function render(b) {
+  const segs = b.picks.map((p, i) => `<span style="width:${p.weightPct}%;background:${COLORS[i % COLORS.length]}" title="${esc(p.symbol)} ${p.weightPct.toFixed(0)}%"></span>`).join("");
+  const rows = b.picks.map((p, i) => `
+    <div class="row">
+      ${icon(p)}
+      <div>
+        <div class="sym"><span class="swatch" style="background:${COLORS[i % COLORS.length]}"></span>${esc(p.symbol)}<small>${esc(p.name)}</small>${p.stale ? `<span class="tag">stale price</span>` : ""}</div>
+        <div class="why">${esc(p.reason)}</div>
+        <div class="meta">NAV ${usd(p.price)} · updated ${ago(p.ageMinutes)} · <a href="https://basescan.org/address/${esc(p.contract)}" target="_blank" rel="noopener">contract</a></div>
+      </div>
+      <div class="pct">${p.weightPct.toFixed(p.weightPct % 1 ? 1 : 0)}%</div>
+      <div class="usd">${p.usd != null ? `${usd(p.usd)}<small>${p.tokens.toFixed(4)} ${esc(p.symbol)}</small>` : `<small>no amount given</small>`}</div>
+    </div>`).join("");
+  const skipped = b.skipped.length
+    ? `<div class="skipped">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</div>` : "";
+  $("result").innerHTML = `
+    <div class="basket">
+      <div class="top">
+        <p class="understood">${b.budgetUsd ? usd(b.budgetUsd) + " · " : ""}${b.picks.length} names</p>
+        <h2>${esc(b.understood)}</h2>
+        <div class="bar">${segs}</div>
+      </div>
+      <div class="rows">${rows}</div>
+      ${b.note ? `<p class="note"><b>Worth knowing:</b> ${esc(b.note)}</p>` : ""}
+      ${skipped}
+      <div class="foot">Prices read from Base at ${new Date(b.pricesReadAt).toUTCString()} · picks by ${esc(b.model)} · weights and amounts computed by the server</div>
+    </div>`;
+}
+
+$("ask").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const request = $("q").value.trim();
+  if (!request) return $("q").focus();
+  $("go").disabled = true;
+  working(0);
+  const t1 = setTimeout(() => working(1), 700);
+  try {
+    const res = await fetch("/api/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request }) });
+    const data = await res.json();
+    clearTimeout(t1);
+    if (!res.ok) throw new Error(data.error || "Something went wrong.");
+    working(2);
+    await new Promise((r) => setTimeout(r, 250));
+    render(data);
+  } catch (err) {
+    clearTimeout(t1);
+    $("result").innerHTML = `<div class="error">${esc(err.message)}</div>`;
+  } finally {
+    $("go").disabled = false;
+  }
+});
+
+loadShelf();
+</script>
 </body>
 </html>
