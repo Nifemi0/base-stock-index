@@ -4,7 +4,9 @@ Say what you want to own. Get back a basket of Coinbase tokenized stocks on Base
 
 > "$500 into the companies building AI" → ANTc 25%, NVDAc 20%, GOOGLc 20%, METAc 20%, MSFTc 15%, each with a one-line reason, a live price, its trading pool, and a Buy button.
 
-**Not investment advice.** Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Every trade is signed in the user's own wallet.
+**Live:** https://basket-on-base.vercel.app
+
+**Not investment advice.** Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. basket does not take orders from the US: the server refuses quotes from US IPs, the page hides buying there, and every buyer confirms they are not a US person. Every trade is signed in the user's own wallet.
 
 ## Run it
 
@@ -15,6 +17,8 @@ npm test
 ```
 
 No keys are needed. Put `ANTHROPIC_API_KEY` in `.env` (see `.env.example`) and Claude picks the baskets; without it, the built-in rules engine picks.
+
+Deploy with `vercel deploy --prod`. `vercel.json` copies the page into `public/` and sends `/api/*` to `api/index.mjs`, which runs the same handler as the local server. Base RPC calls fall back across public endpoints; set `BASE_RPC` (comma-separated) to use your own.
 
 ## How it works
 
@@ -42,7 +46,9 @@ No keys are needed. Put `ANTHROPIC_API_KEY` in `.env` (see `.env.example`) and C
 | File | What it does |
 |---|---|
 | `index.html` | The whole front end: prompt, receipt, one-click buy, the shelf |
-| `src/server.mjs` | Serves the page; `GET /api/universe`, `POST /api/basket`, `POST /api/trade` |
+| `src/app.mjs` | The request handler: `GET /api/universe`, `GET /api/region`, `POST /api/basket`, `POST /api/trade`, and the US block |
+| `src/server.mjs` | Local server around the handler |
+| `api/index.mjs` | Vercel function around the same handler |
 | `src/base.mjs` | Base constants, the JSON-RPC client, the stale rule, `ApiError` |
 | `src/feeds.mjs` | Coinbase's token list plus Chainlink NAV reads |
 | `src/market.mjs` | DexScreener pools and manual Buy links |

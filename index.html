@@ -325,7 +325,7 @@
     <div><h4>Product</h4><a href="#how">How it works</a><a href="#why">Why basket</a><a href="#shelf">The shelf</a></div>
     <div><h4>Check it</h4><a href="https://basescan.org" target="_blank" rel="noopener">Basescan</a><a href="https://github.com/Nifemi0/base-stock-index" target="_blank" rel="noopener">Source</a></div>
   </div>
-  <p class="legal">Not investment advice. Baskets are suggestions from an agent; you decide whether to buy, and every trade is signed in your own wallet. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Check every contract on Basescan before you trade.</p>
+  <p class="legal">Not investment advice. Baskets are suggestions from an agent; you decide whether to buy, and every trade is signed in your own wallet. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons, so basket does not take orders from the US. Check every contract on Basescan before you trade.</p>
   <a class="closer" href="#top" id="closer">
     <span class="closer-q">What do you want to own?</span>
     <span class="closer-go">Ask the agent <span aria-hidden="true">→</span></span>
@@ -431,6 +431,7 @@ const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 const ago = (m) => m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 const img = (r) => r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy">` : `<span class="ph"></span>`;
 
+let buyingOpen = true;
 async function loadShelf() {
   try {
     const res = await fetch("/api/universe");
@@ -484,17 +485,21 @@ function render(b) {
     <h3>${esc(b.understood)}</h3>
     ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}
     ${b.skipped.length ? `<p class="left-out">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</p>` : ""}
-    <div class="buybox" id="buybox">
+    ${buyingOpen ? `<div class="buybox" id="buybox">
       <h4>Buy the whole basket</h4>
       <p class="sub">Pay in USDC on Base. Your wallet signs; the server never holds your money.</p>
       <div class="row">
         <label class="amt-in">$<input id="buy-amt" inputmode="decimal" value="${total ?? 100}" aria-label="Amount in USDC"></label>
         <button class="pill big" type="button" id="buy-go">${wallet.address ? "Get quote" : "Connect wallet to buy"}</button>
       </div>
-      <label class="check"><input type="checkbox" id="buy-ok"> <span>I may legally hold these tokenized stocks where I live, and I understand this is not financial advice.</span></label>
+      <label class="check"><input type="checkbox" id="buy-ok"> <span>I am not a US person, I may legally hold these tokenized stocks where I live, and I understand this is not financial advice.</span></label>
       <div class="status" id="buy-status"></div>
     </div>
-    <p class="left-out">Prefer to do it by hand? Each <b>Buy ↗</b> on the receipt opens Aerodrome or Uniswap with that stock picked.</p>
+    <p class="left-out">Prefer to do it by hand? Each <b>Buy ↗</b> on the receipt opens Aerodrome or Uniswap with that stock picked.</p>`
+    : `<div class="buybox" id="buybox">
+      <h4>Buying isn't available where you are</h4>
+      <p class="sub">These tokenized stocks aren't offered to US persons, so basket doesn't take orders from the US. You can still build baskets and see how they'd be weighted.</p>
+    </div>`}
     <p class="left-out">Picked by ${b.model === "rules engine" ? "the built-in rules engine" : esc(b.model)}. Weights and amounts are worked out by the server from the onchain price.</p>`;
   const bar = b.picks.map((p, i) => `<span style="width:${p.weightPct}%;background:${COLORS[i % COLORS.length]}"></span>`).join("");
   const rows = b.picks.map((p, i) => `
@@ -507,7 +512,7 @@ function render(b) {
         ${p.market ? `<div class="meta">${esc(p.market.dex)} pool ${money(p.market.liquidityUsd)} · trades at ${usd(p.market.priceUsd)} <span class="${Math.abs(p.market.priceUsd / p.price - 1) > .01 ? "gap" : ""}">(${pct(p.market.priceUsd / p.price - 1)} vs NAV)</span></div>` : `<div class="meta">No trading pool found on Base</div>`}
       </div>
       <div class="amt">${p.usd != null ? usd(p.usd) + `<small>${p.tokens.toFixed(4)}</small>` : p.weightPct.toFixed(0) + "%"}
-        ${p.market ? `<a class="buy" href="${esc(p.buyUrl)}" target="_blank" rel="noopener">Buy ↗</a>` : ""}</div>
+        ${p.market && buyingOpen ? `<a class="buy" href="${esc(p.buyUrl)}" target="_blank" rel="noopener">Buy ↗</a>` : ""}</div>
     </div>`).join("");
   $("result-receipt").innerHTML = `
     <div class="receipt">
@@ -518,7 +523,7 @@ function render(b) {
       <div class="r-foot"><span>Priced on Base · Chainlink NAV</span><span>${esc(b.model)}</span></div>
     </div>`;
   lastBasket = b;
-  $("buy-go").addEventListener("click", onBuy);
+  $("buy-go")?.addEventListener("click", onBuy);
 }
 
 /* ---------- wallet + one-click buy ---------- */
@@ -692,6 +697,8 @@ const WANTS = [
 $("closer").addEventListener("click", (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => $("q").focus(), 600); });
 
 loadShelf();
+// Buying is closed to US persons; the server checks the caller's country on every quote too.
+fetch("/api/region").then((r) => r.json()).then((r) => { buyingOpen = r.buyingOpen !== false; }).catch(() => {});
 </script>
 </body>
 </html>
