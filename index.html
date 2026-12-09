@@ -310,9 +310,9 @@ const SCENES = {
   night: { sky: ["#03060f", "#0a1430", "#16285a", "#2b3f7a", "#4a5c94"], sea: ["#1a2850", "#0b1430", "#03060f"], cloud: "#8fa3d6", clouds: .22, glow: "#7fb0ff", horizon: .7, object: "chain", seed: 19 },
 };
 
-function sceneSVG(name, w = 1200, h = 800) {
+function sceneSVG(name, w = 1200, h = 800, over = {}) {
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const s = SCENES[name], id = name + Math.random().toString(36).slice(2, 6), hy = Math.round(h * s.horizon), cx = w * (s.x ?? .5);
+  const s = { ...SCENES[name], ...over }, id = name + Math.random().toString(36).slice(2, 6), hy = Math.round(h * s.horizon), cx = w * (s.x ?? .5);
   const dark = 'fill="#0a0f1f"';
   let shape = "";
   if (s.object === "cluster") {
@@ -375,10 +375,16 @@ function sceneSVG(name, w = 1200, h = 800) {
     ${objects}
   </svg>`;
 }
-document.querySelectorAll("[data-scene]").forEach((el) => {
-  const card = el.closest(".card");
-  el.innerHTML = card ? sceneSVG(el.dataset.scene, 600, 1040) : sceneSVG(el.dataset.scene, 1600, 1000);
-});
+// Phones get a portrait scene with the blocks centred below the prompt.
+const narrow = matchMedia("(max-width: 700px)");
+function paintScenes() {
+  document.querySelectorAll("[data-scene]").forEach((el) => {
+    if (el.closest(".card")) el.innerHTML = sceneSVG(el.dataset.scene, 600, 1040);
+    else el.innerHTML = narrow.matches ? sceneSVG(el.dataset.scene, 600, 1300, { x: .5, horizon: .83 }) : sceneSVG(el.dataset.scene, 1600, 1000);
+  });
+}
+paintScenes();
+narrow.addEventListener("change", paintScenes);
 
 /* ---------- nav ---------- */
 const nav = document.getElementById("nav");
