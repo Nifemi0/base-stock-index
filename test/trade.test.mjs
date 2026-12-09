@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { approveCall, buildBasketTrade, KYBER_ROUTER, TradeError } from "../src/trade.mjs";
+import { approveCall, buildBasketTrade, KYBER_ROUTER } from "../src/trade.mjs";
+import { ApiError } from "../src/base.mjs";
 
 const universe = [{ symbol: "NVDAc", contract: "0xb20000000000000000000078ee7ce2fE4908108C", price: 130, decimals: 8 }];
 const taker = "0x1111111111111111111111111111111111111111";
-const refuses = (input, re) => assert.rejects(buildBasketTrade(input, universe), (e) => e instanceof TradeError && re.test(e.message));
+const refuses = (input, re) => assert.rejects(buildBasketTrade(input, universe), (e) => e instanceof ApiError && re.test(e.message));
 
 test("approve is for the exact amount, to the known router", () => {
   const c = approveCall(KYBER_ROUTER, 1_000_000_000n);

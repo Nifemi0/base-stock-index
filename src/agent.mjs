@@ -3,7 +3,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { STALE_AFTER_MINUTES, isStale } from "./index-math.mjs";
+import { ApiError, STALE_AFTER_MINUTES, isStale } from "./base.mjs";
 import { planBasket } from "./planner.mjs";
 import { buyUrl } from "./market.mjs";
 
@@ -48,13 +48,6 @@ function getClient() {
   return client;
 }
 
-export class AgentError extends Error {
-  constructor(message, status = 502) {
-    super(message);
-    this.status = status;
-  }
-}
-
 export const hasClaude = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
 // Claude when the server has credentials, the rules-based picker otherwise.
@@ -89,17 +82,17 @@ async function askClaude(request, universe) {
       ],
     });
   } catch (err) {
-    if (err instanceof Anthropic.AuthenticationError) throw new AgentError("The server's Claude credentials were rejected.", 503);
-    if (err instanceof Anthropic.RateLimitError) throw new AgentError("Too many requests to Claude right now. Try again in a minute.", 429);
-    if (err instanceof Anthropic.APIError) throw new AgentError(`Claude API error ${err.status}: ${err.message}`);
+    if (err instanceof Anthropic.AuthenticationError) throw new ApiError("The server's Claude credentials were rejected.", 503);
+    if (err instanceof Anthropic.RateLimitError) throw new ApiError("Too many requests to Claude right now. Try again in a minute.", 429);
+    if (err instanceof Anthropic.APIError) throw new ApiError(`Claude API error ${err.status}: ${err.message}`, 502);
     if (/credentials|api key|apiKey|authToken/i.test(String(err?.message))) {
-      throw new AgentError("No Claude credentials on the server. Set ANTHROPIC_API_KEY and restart.", 503);
+      throw new ApiError("No Claude credentials on the server. Set ANTHROPIC_API_KEY and restart.", 503);
     }
     throw err;
   }
 
-  if (response.stop_reason === "refusal") throw new AgentError("The agent declined this request. Try asking for a basket in different words.", 422);
-  if (response.stop_reason === "max_tokens" || !response.parsed_output) throw new AgentError("The agent's answer was cut off. Try a shorter request.");
+  if (response.stop_reason === "refusal") throw new ApiError("The agent declined this request. Try asking for a basket in different words.", 422);
+  if (response.stop_reason === "max_tokens" || !response.parsed_output) throw new ApiError("The agent's answer was cut off. Try a shorter request.", 502);
   return finalizePlan(response.parsed_output, universe);
 }
 
@@ -122,7 +115,7 @@ export function finalizePlan(plan, universe, now = Date.now(), pickedBy = MODEL)
     seen.add(row.symbol);
     kept.push({ row, weight: pick.weight_pct, reason: pick.reason });
   }
-  if (kept.length === 0) throw new AgentError("The agent could not build a basket from the names available. Try a broader request.", 422);
+  if (kept.length === 0) throw new ApiError("The agent could not build a basket from the names available. Try a broader request.", 422);
 
   const total = kept.reduce((s, k) => s + k.weight, 0);
   const budget = plan.budget_usd && plan.budget_usd > 0 ? plan.budget_usd : null;
@@ -143,7 +136,7 @@ export function finalizePlan(plan, universe, now = Date.now(), pickedBy = MODEL)
       usd,
       tokens: usd != null ? usd / row.price : null,
       market: row.market ?? null,
-      buyUrl: buyUrl(row.market, row.contract, usd),
+      buyUrl: buyUrl(row.market, row.contract),
     };
   });
   picks.sort((a, b) => b.weightPct - a.weightPct);

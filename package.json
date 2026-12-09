@@ -1,12 +1,11 @@
 {
-  "name": "base-stock-index",
+  "name": "basket-on-base",
   "version": "0.1.0",
   "private": true,
-  "description": "Agent-run index of Coinbase tokenized stocks on Base, from Chainlink NAV feeds. Informational only.",
+  "description": "Say what you want to own; an agent builds a basket of Coinbase tokenized stocks on Base, and you buy it from your own wallet in one click.",
   "type": "module",
   "scripts": {
-    "snapshot": "node src/snapshot.mjs",
-    "test": "node --test test/index-math.test.mjs test/agent.test.mjs test/planner.test.mjs test/trade.test.mjs",
+    "test": "node --test",
     "start": "node src/server.mjs"
   },
   "engines": {

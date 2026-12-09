@@ -1,4 +1,4 @@
-// Serves the page and two endpoints:
+// Serves the page and three endpoints:
 //   GET  /api/universe  live NAV for every Coinbase stock on Base with a feed
 //   POST /api/basket    { request } -> a basket built by the agent
 //   POST /api/trade     { legs: [{symbol, usd}], taker, slippageBps } -> unsigned calls for the user's wallet
@@ -11,8 +11,9 @@ try { process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url))); }
 
 import { readUniverse } from "./feeds.mjs";
 import { readMarkets } from "./market.mjs";
-import { askAgent, AgentError } from "./agent.mjs";
-import { buildBasketTrade, TradeError } from "./trade.mjs";
+import { askAgent } from "./agent.mjs";
+import { buildBasketTrade } from "./trade.mjs";
+import { ApiError } from "./base.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PORT = Number(process.env.PORT || 8765);
@@ -20,7 +21,7 @@ const UNIVERSE_TTL_MS = 5 * 60 * 1000;
 const MAX_REQUEST_CHARS = 500;
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".json": "application/json", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
-const PUBLIC = new Set(["/index.html", "/data/index.json"]);
+const PUBLIC = new Set(["/index.html"]);
 
 let cache = null;
 async function universe() {
@@ -42,10 +43,12 @@ async function readBody(req) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 10_000) throw new AgentError("Request too large.", 413);
+    if (raw.length > 10_000) throw new ApiError("Request too large.", 413);
   }
   return raw ? JSON.parse(raw) : {};
 }
+
+const readJson = (req) => readBody(req).catch((e) => { throw e instanceof ApiError ? e : new ApiError("Body must be JSON."); });
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -56,17 +59,17 @@ const server = createServer(async (req, res) => {
     }
 
     if (url.pathname === "/api/basket" && req.method === "POST") {
-      const body = await readBody(req).catch((e) => { throw e instanceof AgentError ? e : new AgentError("Body must be JSON.", 400); });
+      const body = await readJson(req);
       const request = String(body.request ?? "").trim();
-      if (!request) throw new AgentError("Say what you want in the basket.", 400);
-      if (request.length > MAX_REQUEST_CHARS) throw new AgentError(`Keep it under ${MAX_REQUEST_CHARS} characters.`, 400);
+      if (!request) throw new ApiError("Say what you want in the basket.", 400);
+      if (request.length > MAX_REQUEST_CHARS) throw new ApiError(`Keep it under ${MAX_REQUEST_CHARS} characters.`, 400);
       const u = await universe();
       const basket = await askAgent(request, u.rows);
       return send(res, 200, { ...basket, pricesReadAt: new Date(u.at).toISOString() });
     }
 
     if (url.pathname === "/api/trade" && req.method === "POST") {
-      const body = await readBody(req).catch((e) => { throw e instanceof AgentError ? e : new TradeError("Body must be JSON."); });
+      const body = await readJson(req);
       const u = await universe();
       return send(res, 200, await buildBasketTrade(body, u.rows));
     }
@@ -77,7 +80,7 @@ const server = createServer(async (req, res) => {
     const file = await readFile(join(ROOT, path));
     return send(res, 200, file, TYPES[extname(path)] ?? "application/octet-stream");
   } catch (err) {
-    if (err instanceof AgentError || err instanceof TradeError) return send(res, err.status, { error: err.message });
+    if (err instanceof ApiError) return send(res, err.status, { error: err.message });
     console.error(err);
     return send(res, 500, { error: "Something went wrong reading prices or running the agent." });
   }

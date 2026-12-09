@@ -1,6 +1,7 @@
 // Rules-based basket picker. Used when the server has no Claude credentials,
 // and returns the same plan shape as the Claude agent so the rest of the
 // pipeline (finalizePlan, the receipt) does not care which one ran.
+import { isStale } from "./base.mjs";
 
 // What each stock is, in plain words, by theme. A reason is picked from the
 // first theme the request matched; "base" is the fallback.
@@ -108,7 +109,7 @@ export function roundWeights(raw, step = 5) {
 export function planBasket(request, universe) {
   const q = parseRequest(request);
   const bySym = new Map(universe.map((u) => [u.symbol, u]));
-  const stale = (u) => u.ageMinutes > 24 * 60;
+  const stale = (u) => isStale(u.ageMinutes);
   const liq = (u) => u.market?.liquidityUsd ?? 0;
   const skipped = [];
 

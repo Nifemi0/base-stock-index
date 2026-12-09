@@ -1,9 +1,9 @@
 // Where each stock trades on Base: the deepest DEX pool, its price and liquidity,
-// and a link that opens a swap from USDC with the amount filled in.
+// and a link that opens a swap from USDC into it.
 // Data from DexScreener's public API, matched on the official Coinbase contract
 // address only, so look-alike tokens never show up.
 
-export const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+import { USDC_BASE } from "./base.mjs";
 const DEXSCREENER = "https://api.dexscreener.com/tokens/v1/base/";
 
 export async function readMarkets(contracts) {
@@ -32,11 +32,10 @@ export async function readMarkets(contracts) {
   return out;
 }
 
-// A swap link from USDC into `contract` on Base. Uniswap takes the amount in the URL;
-// Aerodrome opens with both tokens picked.
-export function buyUrl(market, contract, usd) {
+// A swap link from USDC into `contract` on Base, on the DEX with the deepest pool.
+// Neither DEX fills in the amount from the URL, so the user types it.
+export function buyUrl(market, contract) {
   if (market?.dex === "Aerodrome") return `https://aerodrome.finance/swap?from=${USDC_BASE}&to=${contract}`;
   const p = new URLSearchParams({ chain: "base", inputCurrency: USDC_BASE, outputCurrency: contract });
-  if (usd) { p.set("exactAmount", usd.toFixed(2)); p.set("exactField", "input"); }
   return `https://app.uniswap.org/swap?${p}`;
 }

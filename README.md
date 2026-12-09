@@ -1,36 +1,51 @@
-# Base Stock Index
+# basket
 
-An agent-run index of Coinbase tokenized stocks on Base, computed from Chainlink NAV feeds.
+Say what you want to own. Get back a basket of Coinbase tokenized stocks on Base, priced from the chain, and buy it from your own wallet in one click.
 
-**Informational only.** This is not an offer, a recommendation, or investment advice. Not available to US users.
+> "$500 into the companies building AI" → ANTc 25%, NVDAc 20%, GOOGLc 20%, METAc 20%, MSFTc 15%, each with a one-line reason, a live price, its trading pool, and a Buy button.
 
-## Status
+**Not investment advice.** Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Every trade is signed in the user's own wallet.
 
-- NAV feeds verified on Base mainnet: 13 of 14 feeds match Coinbase's published NAV exactly.
-- Verified names: ANTc, CRCLc, TSLAc, GOOGLc, SNDKc, MSTRc, INTCc, NVDAc, SPCXc, METAc, MSFTc, AAPLc, AMZNc.
-- Feed freshness varies from minutes to about 12 hours. Stale values must be flagged.
-
-## Scope
-
-1. Index engine: one fixed basket of about 10 names, equal-weighted, with a time series.
-2. Agent Q&A over index data only. It may draft a rebalance proposal, which a human approves. It never trades.
-3. One page with the index chart, constituents with Base contract links, the rebalance rule, and the disclaimer.
-
-## Run the basket agent
+## Run it
 
 ```
 npm install
-ANTHROPIC_API_KEY=... npm start     # http://localhost:8765
+npm start        # http://localhost:8765
+npm test
 ```
 
-Type what you want to own. The server reads every Coinbase stock on Base that has a NAV feed, Claude picks names and weights with a reason for each, and the server checks the picks against the live list and does the dollar and token math from the onchain price. Without an API key, a built-in rules engine picks instead.
+No keys are needed. Put `ANTHROPIC_API_KEY` in `.env` (see `.env.example`) and Claude picks the baskets; without it, the built-in rules engine picks.
 
-## Buy the basket in one click
+## How it works
 
-Connect a wallet, tick the eligibility box, get a quote, and buy. The flow is non-custodial: the server only builds unsigned transactions, and your wallet signs them.
+1. **The universe.** The server reads every Coinbase stock on Base that has a Chainlink NAV feed (13 today) and reads each price straight from the feed contract. Feeds older than 24 hours are flagged stale.
+2. **Market data.** DexScreener supplies each stock's deepest pool on Base, its liquidity and its price, matched on the official contract only, so look-alike tokens never show up.
+3. **The pick.** Claude, or the rules engine, turns the request into names, weights and reasons. It sees only the live list. The server then:
+   - drops anything not on the list,
+   - makes the weights add to 100,
+   - works out dollars and tokens from the onchain price,
+   - leaves out pools too thin for the order size.
+4. **The buy.** The page connects a wallet (EIP-6963) and asks the server for a trade. The server returns unsigned calls only. It never holds keys or funds.
+   - Each stock is routed through KyberSwap. A route is refused if it:
+     - goes anywhere but Kyber's router,
+     - buys anything but the official contract,
+     - spends a different amount than asked,
+     - asks for ETH,
+     - or costs more than 5% over NAV.
+   - USDC is approved for the exact basket total, never an unlimited amount.
+   - The whole basket is dry-run with `eth_simulateV1` from the user's own address. If any leg would fail, nothing is sent.
+   - Wallets with EIP-5792 (Coinbase Wallet and other smart wallets) sign everything in one prompt. Other wallets sign the approve, then each swap.
+   - Demo limits: $25,000 per basket, at least $1 per name, slippage 1% by default and 3% at most.
 
-- Routes come from the KyberSwap aggregator. The server checks every route before the browser sees it: it must go to Kyber's router, buy the official Coinbase contract, spend exactly the amount asked, carry no ETH, and cost no more than 5% over NAV.
-- USDC is approved for the exact basket total, never an unlimited amount.
-- The whole basket is dry-run with `eth_simulateV1` from your own address before you are asked to sign. If any leg would revert, nothing is sent.
-- Wallets that support EIP-5792 (Coinbase Wallet and other smart wallets) sign the approve and every swap in one go. Other wallets sign each step in turn.
-- Limits for this demo: $25,000 per basket, at least $1 per name, and at most 3% slippage (default 1%).
+## Code
+
+| File | What it does |
+|---|---|
+| `index.html` | The whole front end: prompt, receipt, one-click buy, the shelf |
+| `src/server.mjs` | Serves the page; `GET /api/universe`, `POST /api/basket`, `POST /api/trade` |
+| `src/base.mjs` | Base constants, the JSON-RPC client, the stale rule, `ApiError` |
+| `src/feeds.mjs` | Coinbase's token list plus Chainlink NAV reads |
+| `src/market.mjs` | DexScreener pools and manual Buy links |
+| `src/agent.mjs` | Claude picker, and `finalizePlan`, which checks any plan and does the math |
+| `src/planner.mjs` | Rules-engine picker: themes, names, exclusions, budgets |
+| `src/trade.mjs` | KyberSwap routes, route checks, the dry run, the calls for the wallet |

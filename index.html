@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>basket · stocks on Base, picked by an agent</title>
+<title>basket · build and buy stocks on Base</title>
 <link rel="preconnect" href="https://api.fontshare.com">
 <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap">
@@ -256,7 +256,7 @@
     <div class="facts">
       <div><b>Prices</b>Chainlink NAV feeds on Base</div>
       <div><b>Picks</b>The agent, from the live list only</div>
-      <div><b>Math</b>Checked by the server, not the model</div>
+      <div><b>Buy</b>One click, from your own wallet</div>
     </div>
   </div>
 
@@ -274,7 +274,7 @@
   <section id="how">
     <div class="grid-lines"></div>
     <div class="eyebrow">How it works</div>
-    <h2 class="head2">One sentence in. <span>A basket of real stocks out, priced from the chain and checked before you see it.</span></h2>
+    <h2 class="head2">One sentence in. <span>A basket of real stocks out, priced from the chain and bought from your own wallet.</span></h2>
     <div class="cards">
       <div class="card">
         <div class="scene" data-scene="dusk"></div><div class="shade"></div>
@@ -283,19 +283,19 @@
       </div>
       <div class="card">
         <div class="scene" data-scene="picks"></div><div class="shade"></div>
-        <div class="copy"><div class="eyebrow">The agent picks</div><h3>Names, weights, reasons.</h3><p>The agent picks only from stocks with a live feed and a real trading pool on Base, and writes one line on why each one is there.</p></div>
+        <div class="copy"><div class="eyebrow">The agent picks</div><h3>Names, weights, reasons.</h3><p>Only stocks with a live price feed and a real trading pool on Base. The server checks the picks and does the math from the onchain price.</p></div>
         <a class="go" href="#shelf" aria-label="See the shelf">↗</a>
       </div>
       <div class="card">
         <div class="scene" data-scene="night"></div><div class="shade"></div>
-        <div class="copy"><div class="eyebrow">Checked onchain</div><h3>The math isn't the model's.</h3><p>The server drops anything not on the list, makes weights add to 100 and prices every token from its Chainlink feed.</p></div>
-        <a class="go" href="#why" aria-label="Why basket">↗</a>
+        <div class="copy"><div class="eyebrow">Buy it</div><h3>One click, your wallet.</h3><p>Every swap is routed, checked and dry-run from your address first. You confirm in your own wallet; the server never touches your money.</p></div>
+        <a class="go" href="#top" aria-label="Build a basket">↗</a>
       </div>
     </div>
   </section>
 
   <div class="strip">
-    <div>Built on</div><div>Base</div><div>Chainlink</div><div>Coinbase stocks</div><div>Claude</div>
+    <div>Built on</div><div>Base</div><div>Coinbase stocks</div><div>Chainlink</div><div>KyberSwap</div>
   </div>
 
   <!-- why -->
@@ -321,11 +321,11 @@
 
 <footer>
   <div class="foot-grid">
-    <div><a class="logo" href="#top"><span class="mark"><i></i><i></i><i></i></span>basket</a><p>Stock baskets picked by an agent, priced from Chainlink feeds on Base.</p></div>
+    <div><a class="logo" href="#top"><span class="mark"><i></i><i></i><i></i></span>basket</a><p>Say what you want to own. Get a basket of stocks on Base, and buy it in one click.</p></div>
     <div><h4>Product</h4><a href="#how">How it works</a><a href="#why">Why basket</a><a href="#shelf">The shelf</a></div>
     <div><h4>Check it</h4><a href="https://basescan.org" target="_blank" rel="noopener">Basescan</a><a href="https://github.com/Nifemi0/base-stock-index" target="_blank" rel="noopener">Source</a></div>
   </div>
-  <p class="legal">Not investment advice. Baskets are suggestions from an AI agent, for information only. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Check every contract on Basescan before you trade.</p>
+  <p class="legal">Not investment advice. Baskets are suggestions from an agent; you decide whether to buy, and every trade is signed in your own wallet. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Check every contract on Basescan before you trade.</p>
   <a class="closer" href="#top" id="closer">
     <span class="closer-q">What do you want to own?</span>
     <span class="closer-go">Ask the agent <span aria-hidden="true">→</span></span>
