@@ -5,6 +5,9 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+// Load ANTHROPIC_API_KEY (and anything else) from .env if it exists. .env is gitignored.
+try { process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url))); } catch {}
+
 import { readUniverse } from "./feeds.mjs";
 import { askAgent, AgentError } from "./agent.mjs";
 
