@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Base Stock Index · Coinbase tokenized stocks on Base</title>
+<style>
+  :root {
+    --bg: #07110f;
+    --panel: #0d1a17;
+    --ink: #e9f2ee;
+    --muted: #8aa39b;
+    --line: #1e332d;
+    --accent: #7ee0a8;
+    --warn: #f5c26b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  a { color: var(--accent); }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 20px 32px; border-bottom: 1px solid var(--line);
+  }
+  header .brand { font-weight: 700; letter-spacing: .02em; }
+  header nav a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
+  .hero { padding: 80px 0 56px; }
+  .hero h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.02; margin: 0 0 18px; letter-spacing: -.02em; }
+  .hero p.lede { color: var(--muted); font-size: 20px; max-width: 640px; margin: 0 0 28px; }
+  .stat-row { display: flex; gap: 32px; flex-wrap: wrap; margin-top: 8px; }
+  .stat .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+  .stat .value { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pill {
+    display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px;
+    border: 1px solid var(--line); color: var(--muted);
+  }
+  .pill.warn { color: var(--warn); border-color: var(--warn); }
+  section { padding: 48px 0; border-top: 1px solid var(--line); }
+  section h2 { font-size: 28px; margin: 0 0 12px; letter-spacing: -.01em; }
+  section .sub { color: var(--muted); margin: 0 0 24px; max-width: 680px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  #chart { width: 100%; height: 320px; display: block; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  td.num, th.num { text-align: right; }
+  .stale { color: var(--warn); font-size: 12px; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .steps .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .steps .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .num-badge { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; }
+  .notice {
+    border: 1px solid var(--warn); border-radius: 14px; padding: 20px 24px;
+    color: var(--ink); background: rgba(245, 194, 107, .06);
+  }
+  .notice strong { color: var(--warn); }
+  footer { padding: 32px 0 56px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+  @media (max-width: 760px) {
+    .steps { grid-template-columns: 1fr; }
+    header nav { display: none; }
+    .hero { padding-top: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Base Stock Index</div>
+  <nav>
+    <a href="#index">Index</a>
+    <a href="#basket">Basket</a>
+    <a href="#method">Method</a>
+    <a href="#disclaimer">Disclaimer</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <h1>One index for the Coinbase stocks on Base.</h1>
+    <p class="lede">An equal-weighted index of ten tokenized US stocks, computed from the Chainlink NAV feeds that Coinbase publishes on Base. Informational only.</p>
+    <div class="stat-row">
+      <div class="stat"><div class="label">Index level</div><div class="value" id="level">–</div></div>
+      <div class="stat"><div class="label">Names in basket</div><div class="value" id="count">–</div></div>
+      <div class="stat"><div class="label">Last snapshot</div><div class="value" style="font-size:20px" id="asof">–</div></div>
+    </div>
+  </div>
+
+  <section id="index">
+    <h2>Index level</h2>
+    <p class="sub">Base 100 at the first snapshot. Each step moves the index by the average return of the names whose feeds were fresh at both points.</p>
+    <div class="card">
+      <svg id="chart" viewBox="0 0 1000 320" preserveAspectRatio="none" role="img" aria-label="Index level over time"></svg>
+      <p class="sub" id="chart-note" style="margin:12px 0 0"></p>
+    </div>
+  </section>
+
+  <section id="basket">
+    <h2>The basket</h2>
+    <p class="sub">Ten names, equal-weighted. Each row links to the token contract on Base. Feeds older than 24 hours are flagged, because US markets are closed outside trading hours.</p>
+    <div class="card">
+      <table>
+        <thead><tr><th>Token</th><th class="num">NAV (USD)</th><th class="num">Feed age</th><th>Contract on Base</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="4">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <p class="sub">Three steps, all visible in the data.</p>
+    <div class="steps">
+      <div class="card">
+        <div class="num-badge">01</div>
+        <h3>Read the feeds</h3>
+        <p>Each name's NAV comes straight from its Chainlink feed on Base, the same feed Coinbase publishes.</p>
+      </div>
+      <div class="card">
+        <div class="num-badge">02</div>
+        <h3>Compute the index</h3>
+        <p>Equal-weighted returns, chain-linked from base 100. A stale feed is left out of that step, never carried forward.</p>
+      </div>
+      <div class="card">
+        <div class="num-badge">03</div>
+        <h3>Publish a snapshot</h3>
+        <p>Each run appends a timestamped snapshot. The page shows the full series, so every number can be traced back.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="method">
+    <h2>Method</h2>
+    <div class="card">
+      <p style="margin-top:0">Level<sub>0</sub> = 100. Level<sub>t</sub> = Level<sub>t−1</sub> × (1 + mean of r<sub>i,t</sub>), where r<sub>i,t</sub> is each name's return between two snapshots. Only names with fresh feeds at both points are included.</p>
+      <p style="margin-bottom:0">The basket is fixed and not rebalanced, so weights drift over time. Changes to the basket will be published with the date they take effect.</p>
+    </div>
+  </section>
+
+  <section id="disclaimer">
+    <h2>Disclaimer</h2>
+    <div class="notice">
+      <p style="margin-top:0"><strong>Informational only.</strong> This page is not an offer to sell or buy any security, token, or index product, and it is not investment advice. The index is a calculation shown for research and education.</p>
+      <p>The tokens tracked here are issued by Coinbase Onchain SPV Ltd under ADGM authorization and offered outside the United States. <strong>This index is not available to US users.</strong></p>
+      <p style="margin-bottom:0">Feeds can be stale, delayed, or wrong. Check the contract and the feed on Basescan before relying on any number here.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Data: Coinbase tokenized stocks API and Chainlink NAV feeds on Base. Source code and snapshots in this repository.
+  </div>
+</footer>
+
+<script>
+(async () => {
+  const fmt = (n, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const res = await fetch("data/index.json");
+  const data = await res.json();
+  const { latest, feeds, series } = data;
+
+  document.getElementById("level").textContent = fmt(latest.level, 2);
+  document.getElementById("count").textContent = String(data.basket.length);
+  document.getElementById("asof").textContent = new Date(latest.at).toUTCString().replace(" GMT", " UTC");
+
+  // Chart
+  const svg = document.getElementById("chart");
+  const vals = series.map(s => s.level);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const pad = (max - min) * 0.1 || 1;
+  const lo = min - pad, hi = max + pad;
+  const x = i => series.length === 1 ? 500 : (i / (series.length - 1)) * 1000;
+  const y = v => 320 - ((v - lo) / (hi - lo)) * 300 - 10;
+  const pts = series.map((s, i) => `${x(i).toFixed(1)},${y(s.level).toFixed(1)}`).join(" ");
+  svg.innerHTML = `
+    <line x1="0" y1="${y(100).toFixed(1)}" x2="1000" y2="${y(100).toFixed(1)}" stroke="#1e332d" stroke-dasharray="4 6"/>
+    <polyline fill="none" stroke="#7ee0a8" stroke-width="3" vector-effect="non-scaling-stroke" points="${pts}"/>
+    ${series.map((s, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(s.level).toFixed(1)}" r="4" fill="#7ee0a8"/>`).join("")}
+  `;
+  document.getElementById("chart-note").textContent =
+    series.length === 1
+      ? "One snapshot so far. The line fills in as the snapshot job runs over time."
+      : `${series.length} snapshots, from ${new Date(series[0].at).toUTCString()} to ${new Date(latest.at).toUTCString()}.`;
+
+  // Basket table
+  const rows = feeds.map(f => {
+    const stale = f.ageMinutes > 24 * 60;
+    const age = f.ageMinutes < 60 ? `${f.ageMinutes} min` : `${(f.ageMinutes / 60).toFixed(1)} h`;
+    return `<tr>
+      <td><strong>${f.symbol}</strong></td>
+      <td class="num">${fmt(f.price, 2)}</td>
+      <td class="num">${age}${stale ? ' <span class="stale">· stale</span>' : ""}</td>
+      <td><a href="https://basescan.org/address/${f.contract}" target="_blank" rel="noopener">${f.contract.slice(0, 10)}…${f.contract.slice(-4)}</a></td>
+    </tr>`;
+  });
+  document.getElementById("rows").innerHTML = rows.join("");
+})().catch(err => {
+  document.getElementById("rows").innerHTML = `<tr><td colspan="4">Could not load data/index.json: ${err.message}</td></tr>`;
+});
+</script>
+
+</body>
+</html>
