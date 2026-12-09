@@ -1,6 +1,7 @@
 // Serves the page and two endpoints:
 //   GET  /api/universe  live NAV for every Coinbase stock on Base with a feed
 //   POST /api/basket    { request } -> a basket built by the agent
+//   POST /api/trade     { legs: [{symbol, usd}], taker, slippageBps } -> unsigned calls for the user's wallet
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -11,6 +12,7 @@ try { process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url))); }
 import { readUniverse } from "./feeds.mjs";
 import { readMarkets } from "./market.mjs";
 import { askAgent, AgentError } from "./agent.mjs";
+import { buildBasketTrade, TradeError } from "./trade.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const PORT = Number(process.env.PORT || 8765);
@@ -63,13 +65,19 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { ...basket, pricesReadAt: new Date(u.at).toISOString() });
     }
 
+    if (url.pathname === "/api/trade" && req.method === "POST") {
+      const body = await readBody(req).catch((e) => { throw e instanceof AgentError ? e : new TradeError("Body must be JSON."); });
+      const u = await universe();
+      return send(res, 200, await buildBasketTrade(body, u.rows));
+    }
+
     if (req.method !== "GET") return send(res, 405, { error: "Method not allowed" });
     const path = url.pathname === "/" ? "/index.html" : normalize(url.pathname).replace(/\\/g, "/");
     if (!PUBLIC.has(path)) return send(res, 404, { error: "Not found" });
     const file = await readFile(join(ROOT, path));
     return send(res, 200, file, TYPES[extname(path)] ?? "application/octet-stream");
   } catch (err) {
-    if (err instanceof AgentError) return send(res, err.status, { error: err.message });
+    if (err instanceof AgentError || err instanceof TradeError) return send(res, err.status, { error: err.message });
     console.error(err);
     return send(res, 500, { error: "Something went wrong reading prices or running the agent." });
   }

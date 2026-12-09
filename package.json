@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "snapshot": "node src/snapshot.mjs",
-    "test": "node --test test/index-math.test.mjs test/agent.test.mjs test/planner.test.mjs",
+    "test": "node --test test/index-math.test.mjs test/agent.test.mjs test/planner.test.mjs test/trade.test.mjs",
     "start": "node src/server.mjs"
   },
   "engines": {

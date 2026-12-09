@@ -53,6 +53,7 @@ async function readFeed(token, feed, now) {
     name: token.name,
     icon: token.icon_url ?? null,
     contract: token.contract_address,
+    decimals: token.decimals,
     feed: feed.nav_feed_address,
     price: Number(answer) / 10 ** decimals,
     updatedAt: new Date(updatedAtSec * 1000).toISOString(),

@@ -54,6 +54,31 @@
   header nav a:hover { color: var(--cream); }
   .pill { display: inline-flex; align-items: center; gap: 8px; background: var(--cream); color: var(--night); border: 0; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; }
   .pill.ghost { background: transparent; color: var(--cream); border: 1px solid rgba(245, 246, 238, .35); }
+  .nav-right { display: flex; gap: 10px; align-items: center; }
+  #wallet-btn.on { font-family: var(--mono); font-size: 13px; }
+  #wallet-btn.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5ad19a; box-shadow: 0 0 8px #5ad19a; }
+  @media (max-width: 700px) { #nav-cta { display: none; } }
+
+  /* one-click buy */
+  .buybox { margin-top: 26px; border: 1px solid rgba(245, 246, 238, .16); border-radius: 14px; padding: 20px; background: rgba(255, 255, 255, .025); }
+  .buybox h4 { margin: 0 0 4px; font-size: 18px; font-weight: 600; }
+  .buybox .sub { margin: 0 0 16px; color: var(--ash); font-size: 14px; }
+  .buybox .row { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+  .buybox .amt-in { display: flex; align-items: center; background: #141414; border: 1px solid rgba(245, 246, 238, .2); border-radius: 8px; padding: 0 12px; font: 500 18px var(--mono); }
+  .buybox .amt-in input { width: 110px; background: none; border: 0; color: var(--cream); font: inherit; padding: 10px 6px; outline: none; }
+  .buybox .big { background: #3358e0; color: #fff; padding: 12px 20px; font-size: 15px; font-weight: 600; }
+  .buybox .big:disabled { opacity: .5; cursor: progress; }
+  .buybox .check { display: flex; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--ash); align-items: flex-start; }
+  .buybox .check input { margin-top: 3px; accent-color: #3358e0; }
+  .buybox .status { margin-top: 16px; font-size: 14px; }
+  .buybox .status:empty { display: none; }
+  .buybox .legs { margin: 12px 0 0; padding: 0; list-style: none; font: 13px var(--mono); }
+  .buybox .legs li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(245, 246, 238, .08); }
+  .buybox .legs li span:last-child { color: var(--ash); text-align: right; }
+  .buybox .ok { color: #5ad19a; }
+  .buybox .bad { color: #ff8a7a; }
+  .buybox .warn { color: var(--warn); }
+  .buybox a { color: var(--cream); }
 
   /* painted scenes, drawn in SVG */
   .scene { position: absolute; inset: 0; overflow: hidden; }
@@ -206,7 +231,10 @@
     <a href="#why">Why basket</a>
     <a href="#shelf">The shelf</a>
   </nav>
-  <a class="pill" href="#top" id="nav-cta">Build a basket <span aria-hidden="true">→</span></a>
+  <div class="nav-right">
+    <button class="pill ghost" type="button" id="wallet-btn">Connect wallet</button>
+    <a class="pill" href="#top" id="nav-cta">Build a basket <span aria-hidden="true">→</span></a>
+  </div>
 </header>
 
 <main id="top">
@@ -456,7 +484,17 @@ function render(b) {
     <h3>${esc(b.understood)}</h3>
     ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}
     ${b.skipped.length ? `<p class="left-out">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</p>` : ""}
-    <p class="left-out"><b>To buy:</b> each Buy link opens Aerodrome or Uniswap on Base with USDC → the stock already picked${total ? ". Type in the dollar amount from the receipt" : ""}. You confirm the swap in your own wallet; nothing is bought for you.</p>
+    <div class="buybox" id="buybox">
+      <h4>Buy the whole basket</h4>
+      <p class="sub">Pay in USDC on Base. Your wallet signs; the server never holds your money.</p>
+      <div class="row">
+        <label class="amt-in">$<input id="buy-amt" inputmode="decimal" value="${total ?? 100}" aria-label="Amount in USDC"></label>
+        <button class="pill big" type="button" id="buy-go">${wallet.address ? "Get quote" : "Connect wallet to buy"}</button>
+      </div>
+      <label class="check"><input type="checkbox" id="buy-ok"> <span>I may legally hold these tokenized stocks where I live, and I understand this is not financial advice.</span></label>
+      <div class="status" id="buy-status"></div>
+    </div>
+    <p class="left-out">Prefer to do it by hand? Each <b>Buy ↗</b> on the receipt opens Aerodrome or Uniswap with that stock picked.</p>
     <p class="left-out">Picked by ${b.model === "rules engine" ? "the built-in rules engine" : esc(b.model)}. Weights and amounts are worked out by the server from the onchain price.</p>`;
   const bar = b.picks.map((p, i) => `<span style="width:${p.weightPct}%;background:${COLORS[i % COLORS.length]}"></span>`).join("");
   const rows = b.picks.map((p, i) => `
@@ -479,6 +517,131 @@ function render(b) {
       ${rows}
       <div class="r-foot"><span>Priced on Base · Chainlink NAV</span><span>${esc(b.model)}</span></div>
     </div>`;
+  lastBasket = b;
+  $("buy-go").addEventListener("click", onBuy);
+}
+
+/* ---------- wallet + one-click buy ---------- */
+// Wallets announce themselves with EIP-6963; window.ethereum is the fallback.
+// Batch buys use EIP-5792 wallet_sendCalls (one approval in Coinbase Wallet and other
+// smart wallets); wallets without it get the approve and each swap one after another.
+const BASE = { chainId: "0x2105", chainName: "Base", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 }, rpcUrls: ["https://mainnet.base.org"], blockExplorerUrls: ["https://basescan.org"] };
+const providers = [];
+window.addEventListener("eip6963:announceProvider", (e) => providers.push(e.detail));
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+const wallet = { provider: null, address: null, name: "" };
+let lastBasket = null, quote = null;
+const short = (a) => a.slice(0, 6) + "…" + a.slice(-4);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function pickProvider() {
+  const pref = providers.find((p) => /coinbase/i.test(p.info.rdns)) ?? providers[0];
+  if (pref) return { provider: pref.provider, name: pref.info.name };
+  if (window.ethereum) return { provider: window.ethereum, name: "Wallet" };
+  return null;
+}
+
+function paintWallet() {
+  const b = $("wallet-btn");
+  b.textContent = wallet.address ? short(wallet.address) : "Connect wallet";
+  b.classList.toggle("on", !!wallet.address);
+  b.title = wallet.address ? `${wallet.name} · click to disconnect` : "";
+  if ($("buy-go") && !quote) $("buy-go").textContent = wallet.address ? "Get quote" : "Connect wallet to buy";
+}
+
+async function connect() {
+  const p = pickProvider();
+  if (!p) throw new Error("No wallet found in this browser. Install Coinbase Wallet or MetaMask, then reload.");
+  const [address] = await p.provider.request({ method: "eth_requestAccounts" });
+  Object.assign(wallet, p, { address });
+  p.provider.on?.("accountsChanged", (a) => { wallet.address = a[0] ?? null; quote = null; paintWallet(); });
+  paintWallet();
+}
+
+async function toBase() {
+  const id = await wallet.provider.request({ method: "eth_chainId" });
+  if (id === BASE.chainId) return;
+  try { await wallet.provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: BASE.chainId }] }); }
+  catch (e) {
+    if (e.code !== 4902) throw e;
+    await wallet.provider.request({ method: "wallet_addEthereumChain", params: [BASE] });
+  }
+}
+
+$("wallet-btn").addEventListener("click", async () => {
+  if (wallet.address) { wallet.address = null; quote = null; return paintWallet(); }
+  try { await connect(); } catch (e) { alert(e.message); }
+});
+
+const say = (html) => { $("buy-status").innerHTML = html; };
+const txLink = (h) => `<a href="https://basescan.org/tx/${h}" target="_blank" rel="noopener">${h.slice(0, 10)}…</a>`;
+
+async function onBuy() {
+  const go = $("buy-go");
+  if (!$("buy-ok").checked) return say(`<span class="warn">Tick the box above first.</span>`);
+  try {
+    go.disabled = true;
+    if (!wallet.address) { say("Waiting for your wallet…"); await connect(); }
+    await toBase();
+    if (quote && Date.now() - quote.at < 60_000) return await send();
+    await getQuote();
+  } catch (e) {
+    say(`<span class="bad">${esc(e.shortMessage || e.message || "Something went wrong.")}</span>`);
+    quote = null; go.textContent = "Get quote";
+  } finally { go.disabled = false; }
+}
+
+async function getQuote() {
+  const amount = Number($("buy-amt").value.replace(/[$,\s]/g, ""));
+  if (!(amount > 0)) throw new Error("Enter an amount in dollars.");
+  const legs = lastBasket.picks.map((p) => ({ symbol: p.symbol, usd: Math.floor(amount * p.weightPct) / 100 }));
+  if (legs.some((l) => l.usd < 1)) throw new Error(`Each name needs at least $1; try $${Math.ceil(100 / Math.min(...lastBasket.picks.map((p) => p.weightPct)))} or more.`);
+  say("Finding the best route for each stock and dry-running it from your address…");
+  const res = await fetch("/api/trade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ taker: wallet.address, legs, slippageBps: 100 }) });
+  const t = await res.json();
+  if (!res.ok) throw new Error(t.error);
+  const short_ = t.usdcBalance + 1e-9 < t.totalUsd;
+  const lowGas = t.ethBalance < 0.00003;
+  say(`
+    <ul class="legs">${t.legs.map((l) => `<li><span>${esc(l.symbol)} · ${usd(l.usd)}</span><span>≈ ${l.tokens.toFixed(4)} (at least ${l.minTokens.toFixed(4)}) · ${pct(l.premiumPct / 100)} vs NAV</span></li>`).join("")}</ul>
+    <p>${short_ ? `<span class="bad">You have ${usd(t.usdcBalance)} USDC on Base; this needs ${usd(t.totalUsd)}.</span>`
+      : t.simulated ? `<span class="ok">✓ Dry run passed from your address.</span> ${t.calls.length} steps: approve exactly ${usd(t.totalUsd)} USDC, then ${t.legs.length} swaps. Max 1% slippage.`
+      : `${t.calls.length} steps.`}
+    ${lowGas ? `<br><span class="warn">You have almost no ETH on Base for network fees; the wallet may refuse unless it pays fees for you.</span>` : ""}</p>`);
+  if (short_) return;
+  quote = { ...t, at: Date.now() };
+  $("buy-go").textContent = `Buy for ${usd(t.totalUsd)} →`;
+}
+
+async function send() {
+  const t = quote; quote = null;
+  const p = wallet.provider;
+  say("Confirm in your wallet…");
+  let hashes = [];
+  try {
+    const { id } = await p.request({ method: "wallet_sendCalls", params: [{ version: "2.0.0", chainId: BASE.chainId, from: wallet.address, atomicRequired: false, calls: t.calls }] }).then((r) => typeof r === "string" ? { id: r } : r);
+    say("Sent. Waiting for Base to confirm…");
+    for (let i = 0; i < 90; i++) {
+      const s = await p.request({ method: "wallet_getCallsStatus", params: [id] });
+      if (s.status === 200 || s.status === "CONFIRMED" || s.status >= 400) { hashes = (s.receipts ?? []).map((r) => r.transactionHash); if (s.status >= 400) throw new Error("The wallet reports the batch failed."); break; }
+      await sleep(2000);
+    }
+  } catch (e) {
+    if (![4200, -32601, -32602].includes(e.code) && !/not supported|unsupported|does not exist/i.test(e.message ?? "")) throw e;
+    // No batching: approve, then each swap, one signature each.
+    for (const [i, c] of t.calls.entries()) {
+      say(`Step ${i + 1} of ${t.calls.length}: ${i === 0 ? "approve USDC" : "buy " + t.legs[i - 1].symbol} — confirm in your wallet…`);
+      const h = await p.request({ method: "eth_sendTransaction", params: [{ from: wallet.address, ...c }] });
+      hashes.push(h);
+      for (let k = 0; k < 60; k++) {
+        const r = await p.request({ method: "eth_getTransactionReceipt", params: [h] });
+        if (r) { if (r.status !== "0x1") throw new Error(`Step ${i + 1} reverted: ${h}`); break; }
+        await sleep(1500);
+      }
+    }
+  }
+  say(`<span class="ok">✓ Bought.</span> ${t.legs.map((l) => esc(l.symbol)).join(", ")} are in ${short(wallet.address)}.<br>${hashes.map(txLink).join(" · ")}`);
+  $("buy-go").textContent = "Get quote";
 }
 
 $("ask").addEventListener("submit", async (e) => {
