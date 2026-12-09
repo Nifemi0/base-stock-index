@@ -64,22 +64,10 @@
   .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, rgba(4, 7, 18, 0), rgba(4, 7, 18, .7)); pointer-events: none; }
   .hero > *:not(.scene) { z-index: 2; }
 
-  /* live ticker under the nav */
-  .ticker { position: absolute; top: 64px; left: 0; right: 0; height: 34px; overflow: hidden; border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); background: rgba(4, 7, 18, .35); backdrop-filter: blur(8px); }
-  .ticker .track { display: flex; width: max-content; animation: tape 60s linear infinite; }
-  .ticker:hover .track { animation-play-state: paused; }
-  .ticker span { display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; height: 34px; font: 500 12px var(--mono); color: rgba(245, 246, 238, .86); white-space: nowrap; border-right: 1px solid rgba(255,255,255,.07); }
-  .ticker span b { color: var(--cream); font-weight: 600; }
-  .ticker span i { width: 6px; height: 6px; border-radius: 50%; background: var(--rise); }
-  .ticker span i.stale { background: var(--warn); }
-  .ticker span em { font-style: normal; color: rgba(245, 246, 238, .5); }
-  @keyframes tape { to { transform: translateX(-50%); } }
 
   /* the prompt is the hero */
-  .hero .lead { position: absolute; left: var(--gutter); right: var(--gutter); top: 150px; max-width: 900px; }
-  .hero .kicker { display: inline-flex; align-items: center; gap: 10px; font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(245, 246, 238, .78); }
-  .hero .kicker i { width: 7px; height: 7px; border-radius: 2px; background: var(--blue-soft); box-shadow: 0 0 12px var(--blue-soft); }
-  .hero h1 { min-height: 1.92em; margin: 18px 0 28px; font-weight: 500; font-size: clamp(44px, 6.4vw, 92px); line-height: .96; letter-spacing: -.05em; color: var(--cream); text-wrap: balance; }
+  .hero .lead { position: absolute; left: var(--gutter); right: var(--gutter); top: 140px; max-width: 900px; }
+  .hero h1 { min-height: 1.92em; margin: 0 0 28px; font-weight: 500; font-size: clamp(44px, 6.4vw, 92px); line-height: .96; letter-spacing: -.05em; color: var(--cream); text-wrap: balance; }
   .hero h1 .typed { color: var(--blue-soft); }
   .hero h1 .caret { display: inline-block; width: .06em; height: .82em; margin-left: .04em; vertical-align: -.06em; background: var(--blue-soft); animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -222,9 +210,7 @@
   <!-- hero -->
   <div class="hero">
     <div class="scene" data-scene="hero"></div>
-    <div class="ticker" aria-label="Live prices on Base"><div class="track" id="tape"></div></div>
     <div class="lead">
-      <div class="kicker"><i></i>An agent for the stocks on Base</div>
       <h1>I want <span class="typed" id="typed"></span><span class="caret"></span></h1>
       <form class="ask" id="ask">
         <input id="q" maxlength="500" autocomplete="off" placeholder="Tell it what you want to own">
@@ -325,6 +311,7 @@ const SCENES = {
 };
 
 function sceneSVG(name, w = 1200, h = 800) {
+  const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const s = SCENES[name], id = name + Math.random().toString(36).slice(2, 6), hy = Math.round(h * s.horizon), cx = w * (s.x ?? .5);
   const dark = 'fill="#0a0f1f"';
   let shape = "";
@@ -361,8 +348,8 @@ function sceneSVG(name, w = 1200, h = 800) {
         <feGaussianBlur stdDeviation="3"/>
       </filter>
       <filter id="rip${id}" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="2" seed="${s.seed + 2}" result="t"/>
-        <feDisplacementMap in="SourceGraphic" in2="t" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+        <feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="2" seed="${s.seed + 2}" result="t">${motion ? `<animate attributeName="baseFrequency" dur="9s" repeatCount="indefinite" values=".004 .09;.0052 .105;.0036 .082;.004 .09"/>` : ""}</feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="t" scale="22" xChannelSelector="R" yChannelSelector="G">${motion ? `<animate attributeName="scale" dur="6s" repeatCount="indefinite" values="18;28;18"/>` : ""}</feDisplacementMap>
         <feGaussianBlur stdDeviation="1.2"/>
       </filter>
       <filter id="wv${id}" x="0" y="0" width="100%" height="100%">
@@ -382,7 +369,8 @@ function sceneSVG(name, w = 1200, h = 800) {
     <rect width="${w}" height="${hy}" filter="url(#cl${id})" opacity=".35"/>
     <rect y="${hy}" width="${w}" height="${h - hy}" fill="url(#sea${id})"/>
     <g mask="url(#m${id})"><g transform="translate(0 ${2 * hy}) scale(1 -1)" filter="url(#rip${id})"><g clip-path="url(#c${id})"><rect width="${w}" height="${hy}" fill="url(#sky${id})"/>${objects}</g></g></g>
-    <rect y="${hy}" width="${w}" height="${h - hy}" filter="url(#wv${id})" opacity=".18"/>
+    <clipPath id="sc${id}"><rect y="${hy}" width="${w}" height="${h - hy}"/></clipPath>
+    <g clip-path="url(#sc${id})"><g>${motion ? `<animateTransform attributeName="transform" type="translate" dur="50s" repeatCount="indefinite" values="0 0;${-w / 2} 0;0 0" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>` : ""}<rect x="0" y="${hy}" width="${w * 2}" height="${h - hy}" filter="url(#wv${id})" opacity=".22"/></g></g>
     <rect y="${hy - .5}" width="${w}" height="1" fill="#fff" opacity=".25"/>
     ${objects}
   </svg>`;
@@ -410,8 +398,6 @@ async function loadShelf() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     const names = data.names;
-    const tape = names.map((n) => `<span><i class="${n.ageMinutes > 1440 ? "stale" : ""}"></i><b>${esc(n.symbol)}</b>${usd(n.price)}<em>${ago(n.ageMinutes)}</em></span>`).join("");
-    $("tape").innerHTML = tape + tape;
     $("s-count").textContent = names.length;
     $("s-fresh").textContent = ago(Math.min(...names.map((n) => n.ageMinutes)));
     $("s-stale").textContent = names.filter((n) => n.ageMinutes > 1440).length;
