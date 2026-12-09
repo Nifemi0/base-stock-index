@@ -15,3 +15,12 @@ An agent-run index of Coinbase tokenized stocks on Base, computed from Chainlink
 1. Index engine: one fixed basket of about 10 names, equal-weighted, with a time series.
 2. Agent Q&A over index data only. It may draft a rebalance proposal, which a human approves. It never trades.
 3. One page with the index chart, constituents with Base contract links, the rebalance rule, and the disclaimer.
+
+## Run the basket agent
+
+```
+npm install
+ANTHROPIC_API_KEY=... npm start     # http://localhost:8765
+```
+
+Type what you want to own. The server reads every Coinbase stock on Base that has a NAV feed, Claude picks names and weights with a reason for each, and the server checks the picks against the live list and does the dollar and token math from the onchain price.
