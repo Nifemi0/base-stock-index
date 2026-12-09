@@ -1,0 +1,15 @@
+{
+  "name": "base-stock-index",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent-run index of Coinbase tokenized stocks on Base, from Chainlink NAV feeds. Informational only.",
+  "type": "module",
+  "scripts": {
+    "snapshot": "node src/snapshot.mjs",
+    "test": "node --test test/index-math.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

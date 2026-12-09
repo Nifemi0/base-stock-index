@@ -1,0 +1,67 @@
+[
+  {
+    "at": "2026-12-09T09:36:42.596Z",
+    "prices": [
+      {
+        "symbol": "NVDAc",
+        "price": 129.23249785,
+        "ageMinutes": 47,
+        "stale": false
+      },
+      {
+        "symbol": "AAPLc",
+        "price": 352.89149481,
+        "ageMinutes": 621,
+        "stale": false
+      },
+      {
+        "symbol": "MSFTc",
+        "price": 470.91,
+        "ageMinutes": 748,
+        "stale": false
+      },
+      {
+        "symbol": "GOOGLc",
+        "price": 282.38752617,
+        "ageMinutes": 414,
+        "stale": false
+      },
+      {
+        "symbol": "AMZNc",
+        "price": 257.35437607,
+        "ageMinutes": 398,
+        "stale": false
+      },
+      {
+        "symbol": "METAc",
+        "price": 653.4077472,
+        "ageMinutes": 418,
+        "stale": false
+      },
+      {
+        "symbol": "TSLAc",
+        "price": 358.1940358,
+        "ageMinutes": 253,
+        "stale": false
+      },
+      {
+        "symbol": "INTCc",
+        "price": 54.15041559,
+        "ageMinutes": 412,
+        "stale": false
+      },
+      {
+        "symbol": "MSTRc",
+        "price": 65.24,
+        "ageMinutes": 10,
+        "stale": false
+      },
+      {
+        "symbol": "SNDKc",
+        "price": 685.6996,
+        "ageMinutes": 19,
+        "stale": false
+      }
+    ]
+  }
+]
