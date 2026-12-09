@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>basket · build and buy stocks on Base</title>
+<meta name="description" content="Say what you want to own. basket builds a basket of Coinbase tokenized stocks on Base, priced from the chain, and you buy it from your own wallet. Works from your AI agent too.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Crect width='22' height='22' rx='5' fill='%230b0b0b'/%3E%3Crect x='4' y='4' width='14' height='6' rx='1.5' fill='%23f5f6ee'/%3E%3Crect x='4' y='12' width='6' height='6' rx='1.5' fill='%23f5f6ee'/%3E%3Crect x='12' y='12' width='6' height='6' rx='1.5' fill='%23f5f6ee'/%3E%3C/svg%3E">
+<!-- Fonts load without blocking the first paint; system fonts show until they arrive. -->
 <link rel="preconnect" href="https://api.fontshare.com">
-<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" media="print" onload="this.media='all'">
 <style>
   :root {
     --night: #0b0b0b;
@@ -29,11 +34,6 @@
   a { color: inherit; }
   button, input, textarea { font: inherit; color: inherit; }
 
-  /* film grain over everything */
-  body::after {
-    content: ""; position: fixed; inset: -50%; pointer-events: none; z-index: 100; opacity: .13; mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
   /* faint page grid */
   .grid-lines { position: absolute; inset: 0; pointer-events: none; }
   .grid-lines::before, .grid-lines::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
@@ -193,16 +193,25 @@
   .strip > div { text-align: center; font-weight: 700; font-size: 17px; letter-spacing: -.01em; color: rgba(231, 233, 214, .82); border-left: 1px solid var(--line); height: 100%; display: grid; place-items: center; }
   .strip > div:first-child { text-align: left; border-left: 0; font-weight: 400; font-size: 13px; color: var(--ash); place-items: center start; }
 
-  /* stats */
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 64px; border-top: 1px solid var(--line); }
-  .stat { padding: 34px 32px 6px 0; }
-  .stat + .stat { padding-left: 32px; border-left: 1px solid var(--line); }
-  .stat .n { font-weight: 500; font-size: clamp(52px, 6vw, 84px); line-height: 1; letter-spacing: -.05em; color: var(--paper); }
-  .stat p { margin: 18px 0 10px; font-size: 15px; color: rgba(231, 233, 214, .82); max-width: 300px; }
-  .stat .src { font-size: 12px; color: var(--ash); }
+  /* three ways in */
+  .ways { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 56px; border-top: 1px solid var(--line); }
+  .way { padding: 30px 30px 6px 0; display: flex; flex-direction: column; }
+  .way + .way { padding-left: 30px; border-left: 1px solid var(--line); }
+  .way .num { font: 500 12px var(--mono); color: var(--blue-soft); letter-spacing: .1em; }
+  .way h3 { margin: 12px 0 10px; font-weight: 700; font-size: 26px; line-height: 1.05; letter-spacing: -.03em; color: var(--cream); }
+  .way p { margin: 0 0 16px; font-size: 15px; color: rgba(231, 233, 214, .78); }
+  .way .small { font-size: 13px; color: var(--ash); }
+  .copybox { display: flex; align-items: center; gap: 8px; background: #141414; border: 1px solid rgba(245, 246, 238, .18); border-radius: 10px; padding: 6px 6px 6px 12px; font: 13px var(--mono); color: var(--cream); margin-bottom: 12px; }
+  .copybox code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .copybox button { background: rgba(245, 246, 238, .1); border: 1px solid rgba(245, 246, 238, .18); border-radius: 7px; padding: 5px 10px; font: 500 12px var(--sans); color: var(--cream); cursor: pointer; flex: none; }
+  .copybox button:hover { background: rgba(245, 246, 238, .2); }
+  .way a.link { color: var(--blue-soft); font-size: 14px; text-decoration: none; margin-top: auto; padding-top: 4px; }
+  .way a.link:hover { text-decoration: underline; }
 
   /* shelf */
-  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 56px; }
+  .shelf-facts { margin: 18px 0 0; font: 13px var(--mono); color: var(--ash); }
+  .shelf-facts b { color: var(--paper); font-weight: 500; }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 40px; }
   .tile { background: var(--graphite); border: 1px solid var(--line); border-radius: 14px; padding: 20px; text-align: left; cursor: pointer; transition: border-color .2s, transform .2s; }
   .tile:hover { border-color: rgba(231, 233, 214, .35); transform: translateY(-2px); }
   .tile .t-head { display: flex; align-items: center; gap: 10px; }
@@ -232,8 +241,8 @@
     .hero .lead { top: 120px; }
     .hero h1 { min-height: 3.84em; }
     .hero .facts { display: none; }
-    .cards, .stats, .result-wrap, .foot-grid { grid-template-columns: 1fr; }
-    .stat + .stat { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .cards, .ways, .result-wrap, .foot-grid { grid-template-columns: 1fr; }
+    .way + .way { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
     .card { height: 440px; }
     .strip { grid-template-columns: repeat(2, 1fr); height: auto; }
     .strip > div { height: 64px; }
@@ -247,8 +256,8 @@
   <a class="logo" href="#top"><span class="mark"><i></i><i></i><i></i></span>basket</a>
   <nav>
     <a href="#how">How it works</a>
-    <a href="#why">Why basket</a>
-    <a href="#shelf">The shelf</a>
+    <a href="#agents">For AI agents</a>
+    <a href="#shelf">Stocks</a>
   </nav>
   <div class="nav-right">
     <button class="pill ghost" type="button" id="wallet-btn">Connect wallet</button>
@@ -317,23 +326,42 @@
     <div>Built on</div><div>Base</div><div>Coinbase stocks</div><div>Chainlink</div><div>KyberSwap</div>
   </div>
 
-  <!-- why -->
-  <section id="why">
+  <!-- three ways in -->
+  <section id="agents">
     <div class="grid-lines"></div>
-    <div class="eyebrow">Why basket</div>
-    <h2 class="head2">Real stocks now live on Base. <span>Picking a basket of them still means reading thirteen price feeds yourself.</span></h2>
-    <div class="stats">
-      <div class="stat"><div class="n" id="s-count">—</div><p>Coinbase stocks on Base with a live NAV feed right now. That's the whole list the agent picks from.</p><div class="src">Source: Coinbase tokenized stocks API</div></div>
-      <div class="stat"><div class="n" id="s-fresh">—</div><p>since the freshest price feed updated. Each one is read from Base the moment you ask.</p><div class="src">Source: Chainlink feeds on Base</div></div>
-      <div class="stat"><div class="n" id="s-stale">—</div><p>feeds older than 24 hours. Those names are left out unless you ask for them by name.</p><div class="src">Rule: stale after 24 h</div></div>
+    <div class="eyebrow">Use it your way</div>
+    <h2 class="head2">Same baskets, three ways in. <span>Every one is checked against live prices on Base before you buy.</span></h2>
+    <div class="ways">
+      <div class="way">
+        <div class="num">01 · This site</div>
+        <h3>Type it here.</h3>
+        <p>Say what you want at the top of the page. Change the weights with − and +, then buy the whole basket from your own wallet.</p>
+        <a class="link" href="#top">Build a basket ↑</a>
+      </div>
+      <div class="way">
+        <div class="num">02 · Your AI agent</div>
+        <h3>Let your agent pick.</h3>
+        <p>Add basket to Claude, ChatGPT or Cursor. Your agent does the research; basket checks its picks and sends back a link you buy from.</p>
+        <div class="copybox"><code id="mcp-url">https://basket-on-base.vercel.app/mcp</code><button type="button" data-copy="mcp-url">Copy</button></div>
+        <p class="small">Add it as a custom connector (MCP server). Nothing to install, no key.</p>
+        <a class="link" href="https://github.com/Nifemi0/base-stock-index#for-ai-agents" target="_blank" rel="noopener">Setup guide ↗</a>
+      </div>
+      <div class="way">
+        <div class="num">03 · Bankr</div>
+        <h3>Buy from a Bankr wallet.</h3>
+        <p>Every checked basket comes with lines to paste into Bankr, one per stock, using each stock's official contract address.</p>
+        <p class="small">Bankr checks your location before stock buys.</p>
+        <a class="link" href="https://github.com/Nifemi0/base-stock-index/blob/main/skills/basket/SKILL.md" target="_blank" rel="noopener">Bankr skill ↗</a>
+      </div>
     </div>
   </section>
 
   <!-- shelf -->
   <section id="shelf">
     <div class="grid-lines"></div>
-    <div class="eyebrow">The shelf</div>
-    <h2 class="head2">What the agent can pick from. <span>Tap a stock to build around it.</span></h2>
+    <div class="eyebrow">Stocks</div>
+    <h2 class="head2">What a basket can hold. <span>Tap a stock to build around it.</span></h2>
+    <p class="shelf-facts" id="shelf-facts">Reading prices from Base…</p>
     <div class="shelf" id="shelf-grid"></div>
   </section>
 </main>
@@ -341,8 +369,8 @@
 <footer>
   <div class="foot-grid">
     <div><a class="logo" href="#top"><span class="mark"><i></i><i></i><i></i></span>basket</a><p>Say what you want to own. Get a basket of stocks on Base, and buy it in one click.</p></div>
-    <div><h4>Product</h4><a href="#how">How it works</a><a href="#why">Why basket</a><a href="#shelf">The shelf</a></div>
-    <div><h4>Check it</h4><a href="https://basescan.org" target="_blank" rel="noopener">Basescan</a><a href="https://github.com/Nifemi0/base-stock-index" target="_blank" rel="noopener">Source</a></div>
+    <div><h4>Product</h4><a href="#how">How it works</a><a href="#agents">For AI agents</a><a href="#shelf">Stocks</a></div>
+    <div><h4>Check it</h4><a href="https://basescan.org" target="_blank" rel="noopener">Basescan</a><a href="https://github.com/Nifemi0/base-stock-index" target="_blank" rel="noopener">Source code</a></div>
   </div>
   <p class="legal">Not investment advice. Baskets are suggestions from an agent; you decide whether to buy, and every trade is signed in your own wallet. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons, so basket does not take orders from the US. Check every contract on Basescan before you trade.</p>
   <a class="closer" href="#top" id="closer">
@@ -360,8 +388,8 @@ const SCENES = {
   night: { sky: ["#03060f", "#0a1430", "#16285a", "#2b3f7a", "#4a5c94"], sea: ["#1a2850", "#0b1430", "#03060f"], cloud: "#8fa3d6", clouds: .22, glow: "#7fb0ff", horizon: .7, object: "chain", seed: 19 },
 };
 
+// Static on purpose: animated SVG filters repaint the whole scene every frame.
 function sceneSVG(name, w = 1200, h = 800, over = {}) {
-  const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const s = { ...SCENES[name], ...over }, id = name + Math.random().toString(36).slice(2, 6), hy = Math.round(h * s.horizon), cx = w * (s.x ?? .5);
   const dark = 'fill="#0a0f1f"';
   let shape = "";
@@ -398,8 +426,8 @@ function sceneSVG(name, w = 1200, h = 800, over = {}) {
         <feGaussianBlur stdDeviation="3"/>
       </filter>
       <filter id="rip${id}" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="2" seed="${s.seed + 2}" result="t">${motion ? `<animate attributeName="baseFrequency" dur="9s" repeatCount="indefinite" values=".004 .09;.0052 .105;.0036 .082;.004 .09"/>` : ""}</feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="t" scale="22" xChannelSelector="R" yChannelSelector="G">${motion ? `<animate attributeName="scale" dur="6s" repeatCount="indefinite" values="18;28;18"/>` : ""}</feDisplacementMap>
+        <feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="2" seed="${s.seed + 2}" result="t"/>
+        <feDisplacementMap in="SourceGraphic" in2="t" scale="22" xChannelSelector="R" yChannelSelector="G"/>
         <feGaussianBlur stdDeviation="1.2"/>
       </filter>
       <filter id="wv${id}" x="0" y="0" width="100%" height="100%">
@@ -420,7 +448,7 @@ function sceneSVG(name, w = 1200, h = 800, over = {}) {
     <rect y="${hy}" width="${w}" height="${h - hy}" fill="url(#sea${id})"/>
     <g mask="url(#m${id})"><g transform="translate(0 ${2 * hy}) scale(1 -1)" filter="url(#rip${id})"><g clip-path="url(#c${id})"><rect width="${w}" height="${hy}" fill="url(#sky${id})"/>${objects}</g></g></g>
     <clipPath id="sc${id}"><rect y="${hy}" width="${w}" height="${h - hy}"/></clipPath>
-    <g clip-path="url(#sc${id})"><g>${motion ? `<animateTransform attributeName="transform" type="translate" dur="50s" repeatCount="indefinite" values="0 0;${-w / 2} 0;0 0" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>` : ""}<rect x="0" y="${hy}" width="${w * 2}" height="${h - hy}" filter="url(#wv${id})" opacity=".22"/></g></g>
+    <g clip-path="url(#sc${id})"><rect x="0" y="${hy}" width="${w}" height="${h - hy}" filter="url(#wv${id})" opacity=".22"/></g>
     <rect y="${hy - .5}" width="${w}" height="1" fill="#fff" opacity=".25"/>
     ${objects}
   </svg>`;
@@ -457,9 +485,9 @@ async function loadShelf() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     const names = data.names;
-    $("s-count").textContent = names.length;
-    $("s-fresh").textContent = ago(Math.min(...names.map((n) => n.ageMinutes)));
-    $("s-stale").textContent = names.filter((n) => n.ageMinutes > 1440).length;
+    const stale = names.filter((n) => n.ageMinutes > 1440).length;
+    $("shelf-facts").innerHTML = `<b>${names.length}</b> stocks with a live price feed on Base · freshest updated <b>${ago(Math.min(...names.map((n) => n.ageMinutes)))}</b> ago`
+      + (stale ? ` · <b>${stale}</b> older than a day, left out unless you ask by name` : "");
     $("shelf-grid").innerHTML = names.map((n) => `
       <button class="tile" type="button" data-sym="${esc(n.symbol)}" data-co="${esc(n.name)}">
         <div class="t-head">${img(n)}<span class="sym">${esc(n.symbol)}</span></div>
@@ -468,9 +496,17 @@ async function loadShelf() {
         <div class="age ${n.ageMinutes > 1440 ? "stale" : ""}">feed ${ago(n.ageMinutes)} ago${n.market ? ` · pool ${money(n.market.liquidityUsd)}` : ""}</div>
       </button>`).join("");
   } catch {
-    $("s-count").textContent = "–";
+    $("shelf-facts").textContent = "Couldn't read prices from Base just now. Refresh in a minute.";
   }
 }
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-copy]");
+  if (!btn) return;
+  await navigator.clipboard.writeText($(btn.dataset.copy).textContent).catch(() => {});
+  btn.textContent = "Copied";
+  setTimeout(() => (btn.textContent = "Copy"), 1500);
+});
 
 $("shelf-grid").addEventListener("click", (e) => {
   const t = e.target.closest(".tile");

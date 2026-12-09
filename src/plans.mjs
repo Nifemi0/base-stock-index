@@ -28,9 +28,11 @@ export function checkPlan(input, universe) {
     note: clip(input.note, 240),
   };
   const by = clip(input.by, 40) || "your agent";
-  const basket = finalizePlan(plan, universe, Date.now(), by);
-  return { ...basket, warnings: warningsFor(basket), checkoutUrl: checkoutUrl(basket), bankr: bankrPrompt(basket) };
+  return forAgents(finalizePlan(plan, universe, Date.now(), by));
 }
+
+// A checked basket plus what an agent needs next: what to fix, where to buy it, and the Bankr prompt.
+export const forAgents = (b) => ({ ...b, warnings: warningsFor(b), checkoutUrl: checkoutUrl(b), bankr: bankrPrompt(b) });
 
 export function warningsFor(b) {
   const out = [];

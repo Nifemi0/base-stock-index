@@ -64,4 +64,4 @@ export function builderSuffix(code = BUILDER_CODE) {
   return bytes.map(hex).join("") + hex(bytes.length) + "00" + ERC8021_MARKER;
 }
 
-export const pad32 =(hex) => hex.replace(/^0x/, "").padStart(64, "0");
+export const pad32 = (hex) => hex.replace(/^0x/, "").padStart(64, "0");

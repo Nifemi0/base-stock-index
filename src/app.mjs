@@ -9,16 +9,16 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readUniverse } from "./feeds.mjs";
+import { listTokens, readPrices } from "./feeds.mjs";
 import { readMarkets } from "./market.mjs";
 import { askAgent } from "./agent.mjs";
 import { buildBasketTrade } from "./trade.mjs";
 import { ApiError } from "./base.mjs";
 import { checkPlan, readCheckout } from "./plans.mjs";
-import { handleMcp } from "./mcp.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const UNIVERSE_TTL_MS = 5 * 60 * 1000;
+const TOKENS_TTL_MS = 6 * 60 * 60 * 1000; // which stocks exist changes rarely
+const PRICES_TTL_MS = 60 * 1000;          // prices and pools, once a minute
 const MAX_REQUEST_CHARS = 500;
 
 // Buying is closed to US persons. The US and its territories are blocked by country; the page also
@@ -34,19 +34,38 @@ export function region(req) {
 const TYPES = { ".html": "text/html; charset=utf-8", ".json": "application/json", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
 const PUBLIC = new Set(["/index.html"]);
 
-let cache = null;
-async function universe() {
-  if (cache && Date.now() - cache.at < UNIVERSE_TTL_MS) return cache;
-  const rows = await readUniverse();
-  // Market data is a bonus: if DexScreener is down, baskets still work without buy links.
-  const markets = await readMarkets(rows.map((r) => r.contract)).catch((e) => { console.error("markets:", e.message); return new Map(); });
-  for (const r of rows) r.market = markets.get(r.contract.toLowerCase()) ?? null;
-  cache = { at: Date.now(), rows };
-  return cache;
+let tokens = null;
+async function tokenList() {
+  if (!tokens || Date.now() - tokens.at > TOKENS_TTL_MS) tokens = { at: Date.now(), list: await listTokens() };
+  return tokens.list;
 }
 
-function send(res, status, body, type = "application/json") {
-  res.writeHead(status, { "content-type": type, "cache-control": "no-store" });
+async function readAll() {
+  const list = await tokenList();
+  // Prices (one Multicall on Base) and pools (DexScreener) at the same time. Pools are a bonus:
+  // if DexScreener is down, baskets still work without buy links.
+  const [rows, markets] = await Promise.all([
+    readPrices(list),
+    readMarkets(list.map((t) => t.contract_address)).catch((e) => { console.error("markets:", e.message); return new Map(); }),
+  ]);
+  for (const r of rows) r.market = markets.get(r.contract.toLowerCase()) ?? null;
+  return { at: Date.now(), rows };
+}
+
+// Served from memory; once it's a minute old the next caller still gets it at once while it refreshes.
+let cache = null, refreshing = null;
+async function universe() {
+  const fresh = cache && Date.now() - cache.at < PRICES_TTL_MS;
+  if (!fresh && !refreshing) {
+    refreshing = readAll().then((u) => (cache = u)).finally(() => { refreshing = null; });
+    refreshing.catch((e) => console.error("refresh:", e.message)); // a caller served the old copy won't see this
+  }
+  if (cache && Date.now() - cache.at < 10 * PRICES_TTL_MS) return cache;
+  return refreshing;
+}
+
+function send(res, status, body, type = "application/json", cacheControl = "no-store") {
+  res.writeHead(status, { "content-type": type, "cache-control": cacheControl });
   res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
@@ -66,12 +85,16 @@ export async function handler(req, res) {
   try {
     if (url.pathname === "/api/universe" && req.method === "GET") {
       const u = await universe();
-      return send(res, 200, { readAt: new Date(u.at).toISOString(), names: u.rows });
+      // Vercel's edge keeps it for a minute, so most visitors never wait on Base at all.
+      return send(res, 200, { readAt: new Date(u.at).toISOString(), names: u.rows }, "application/json", "public, s-maxage=60, stale-while-revalidate=300");
     }
 
     if (url.pathname === "/api/region" && req.method === "GET") return send(res, 200, region(req));
 
-    if (url.pathname === "/mcp") return handleMcp(req, res, { universe: async () => (await universe()).rows });
+    if (url.pathname === "/mcp") {
+      const { handleMcp } = await import("./mcp.mjs"); // loaded only when an agent calls
+      return handleMcp(req, res, { universe: async () => (await universe()).rows });
+    }
 
     if (url.pathname === "/api/basket" && req.method === "POST") {
       const body = await readJson(req);

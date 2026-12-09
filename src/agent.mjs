@@ -1,8 +1,8 @@
 // The basket agent: turns a plain-language request into a weighted basket of
 // Coinbase tokenized stocks on Base, using only names that have a live NAV feed.
-import Anthropic from "@anthropic-ai/sdk";
-import { z } from "zod";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+//
+// The Claude SDK is loaded only when the server has Claude credentials, so the
+// rules-engine path (and every cold start) skips it.
 import { ApiError, STALE_AFTER_MINUTES, isStale } from "./base.mjs";
 import { planBasket } from "./planner.mjs";
 import { buyUrl } from "./market.mjs";
@@ -10,7 +10,7 @@ import { buyUrl } from "./market.mjs";
 export const MODEL = "claude-opus-5-5";
 export const RULES = "rules engine";
 
-const PlanSchema = z.object({
+const planSchema = (z) => z.object({
   understood: z.string().describe("One sentence restating what the user asked for, in plain words."),
   budget_usd: z.number().nullable().describe("Dollar amount the user wants to put in, or null if they gave none."),
   picks: z.array(
@@ -42,10 +42,15 @@ Rules:
 - pool_liquidity_usd is how much money sits in the stock's main trading pool on Base. Keep each pick's dollar amount under about 2% of it, or leave the name out and say why in "skipped".
 - Write for someone who is not a finance person: short sentences, no jargon.`;
 
-let client;
-function getClient() {
-  client ??= new Anthropic();
-  return client;
+let sdk;
+async function claude() {
+  if (!sdk) {
+    const [{ default: Anthropic }, { z }, { betaZodOutputFormat }] = await Promise.all([
+      import("@anthropic-ai/sdk"), import("zod"), import("@anthropic-ai/sdk/helpers/beta/zod"),
+    ]);
+    sdk = { Anthropic, client: new Anthropic(), format: betaZodOutputFormat(planSchema(z)) };
+  }
+  return sdk;
 }
 
 export const hasClaude = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
@@ -66,13 +71,14 @@ async function askClaude(request, universe) {
   }));
 
   let response;
+  const { Anthropic, client, format } = await claude();
   try {
-    response = await getClient().beta.messages.parse({
+    response = await client.beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "medium", format: betaZodOutputFormat(PlanSchema) },
+      output_config: { effort: "medium", format },
       system: SYSTEM,
       messages: [
         {
