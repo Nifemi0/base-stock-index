@@ -3,234 +3,481 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Basket Agent · Stocks on Base, picked for you</title>
+<title>basket · stocks on Base, picked by an agent</title>
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap">
 <style>
   :root {
-    --paper: #f6f4ef;
-    --card: #ffffff;
-    --ink: #121417;
-    --muted: #6b6f76;
-    --line: #e3e0d8;
-    --blue: #1f4dff;
-    --blue-soft: #e8edff;
-    --warn: #b86e00;
-    --warn-soft: #fff4e0;
-    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --night: #0b0b0b;
+    --graphite: #15171a;
+    --line: rgba(231, 233, 214, .09);
+    --paper: #e7e9d6;
+    --cream: #f5f6ee;
+    --ash: #8a9099;
+    --rise: #3ddc97;
+    --warn: #f0b44c;
+    --blue: #4d7cff;
+    --blue-soft: #a9c0ff;
+    --sans: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --gutter: max(20px, calc((100vw - 1200px) / 2));
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  a { color: var(--blue); }
-  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--night); color: var(--paper); font: 17px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  button, input, textarea { font: inherit; color: inherit; }
 
-  header { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
-  .brand .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--blue); }
-  .live { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-  .live i { width: 8px; height: 8px; border-radius: 50%; background: #18a957; box-shadow: 0 0 0 0 rgba(24,169,87,.5); animation: pulse 2s infinite; }
-  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(24,169,87,0); } 100% { box-shadow: 0 0 0 0 rgba(24,169,87,0); } }
+  /* film grain over everything */
+  body::after {
+    content: ""; position: fixed; inset: -50%; pointer-events: none; z-index: 100; opacity: .13; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* faint page grid */
+  .grid-lines { position: absolute; inset: 0; pointer-events: none; }
+  .grid-lines::before, .grid-lines::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .grid-lines::before { left: var(--gutter); }
+  .grid-lines::after { right: var(--gutter); }
 
-  .hero { padding: 56px 0 24px; }
-  .hero h1 { font-size: clamp(36px, 6vw, 60px); line-height: 1.02; letter-spacing: -.03em; margin: 0 0 14px; max-width: 760px; }
-  .hero h1 em { font-style: normal; color: var(--blue); }
-  .hero p { color: var(--muted); font-size: 19px; margin: 0 0 32px; max-width: 620px; }
+  .eyebrow { font: 500 11px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ash); }
 
-  .ask { background: var(--card); border: 1.5px solid var(--ink); border-radius: 18px; padding: 8px 8px 8px 20px; display: flex; gap: 10px; align-items: flex-end; box-shadow: 6px 6px 0 var(--ink); }
-  .ask textarea { flex: 1; border: 0; outline: 0; resize: none; font: inherit; font-size: 19px; padding: 12px 0; min-height: 52px; background: transparent; color: var(--ink); }
-  .ask button { border: 0; background: var(--blue); color: #fff; font: inherit; font-weight: 600; padding: 14px 22px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
-  .ask button:disabled { opacity: .5; cursor: wait; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-  .chips button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
-  .chips button:hover { border-color: var(--ink); }
+  /* nav */
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; padding: 0 var(--gutter); height: 64px; display: flex; align-items: center; justify-content: space-between; transition: background .3s, border-color .3s; border-bottom: 1px solid transparent; }
+  header.solid { background: rgba(11, 11, 11, .82); backdrop-filter: blur(14px); border-color: var(--line); }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 19px; letter-spacing: -.02em; color: var(--cream); }
+  .mark { width: 22px; height: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .mark i { background: var(--cream); border-radius: 2px; }
+  .mark i:nth-child(1) { grid-column: 1 / 3; }
+  header nav { display: flex; gap: 34px; }
+  header nav a { text-decoration: none; font-size: 14px; color: rgba(245, 246, 238, .62); }
+  header nav a:hover { color: var(--cream); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; background: var(--cream); color: var(--night); border: 0; border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; }
+  .pill.ghost { background: transparent; color: var(--cream); border: 1px solid rgba(245, 246, 238, .35); }
 
-  #result { margin: 40px 0 8px; }
-  .working { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
-  .working ol { margin: 0; padding: 0; list-style: none; }
-  .working li { padding: 6px 0; color: var(--muted); display: flex; gap: 10px; align-items: center; }
-  .working li.on { color: var(--ink); }
-  .working li.done { color: var(--ink); }
-  .working li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
-  .working li.on::before { border-color: var(--blue); border-top-color: transparent; animation: spin .8s linear infinite; }
-  .working li.done::before { background: var(--blue); border-color: var(--blue); }
+  /* painted scenes, drawn in SVG */
+  .scene { position: absolute; inset: 0; overflow: hidden; }
+  .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  /* hero */
+  .hero { position: relative; height: 100vh; min-height: 680px; overflow: hidden; }
+  .hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, rgba(4, 7, 18, 0), rgba(4, 7, 18, .7)); pointer-events: none; }
+  .hero > *:not(.scene) { z-index: 2; }
+
+  /* live ticker under the nav */
+  .ticker { position: absolute; top: 64px; left: 0; right: 0; height: 34px; overflow: hidden; border-top: 1px solid rgba(255,255,255,.08); border-bottom: 1px solid rgba(255,255,255,.08); background: rgba(4, 7, 18, .35); backdrop-filter: blur(8px); }
+  .ticker .track { display: flex; width: max-content; animation: tape 60s linear infinite; }
+  .ticker:hover .track { animation-play-state: paused; }
+  .ticker span { display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; height: 34px; font: 500 12px var(--mono); color: rgba(245, 246, 238, .86); white-space: nowrap; border-right: 1px solid rgba(255,255,255,.07); }
+  .ticker span b { color: var(--cream); font-weight: 600; }
+  .ticker span i { width: 6px; height: 6px; border-radius: 50%; background: var(--rise); }
+  .ticker span i.stale { background: var(--warn); }
+  .ticker span em { font-style: normal; color: rgba(245, 246, 238, .5); }
+  @keyframes tape { to { transform: translateX(-50%); } }
+
+  /* the prompt is the hero */
+  .hero .lead { position: absolute; left: var(--gutter); right: var(--gutter); top: 150px; max-width: 900px; }
+  .hero .kicker { display: inline-flex; align-items: center; gap: 10px; font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(245, 246, 238, .78); }
+  .hero .kicker i { width: 7px; height: 7px; border-radius: 2px; background: var(--blue-soft); box-shadow: 0 0 12px var(--blue-soft); }
+  .hero h1 { min-height: 1.92em; margin: 18px 0 28px; font-weight: 500; font-size: clamp(44px, 6.4vw, 92px); line-height: .96; letter-spacing: -.05em; color: var(--cream); text-wrap: balance; }
+  .hero h1 .typed { color: var(--blue-soft); }
+  .hero h1 .caret { display: inline-block; width: .06em; height: .82em; margin-left: .04em; vertical-align: -.06em; background: var(--blue-soft); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .hero .lead .ask { max-width: 640px; }
+  .hero .facts { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 30px; display: flex; gap: 0; border-top: 1px solid rgba(255,255,255,.14); }
+  .hero .facts div { flex: 1; padding: 14px 18px 0 0; font: 12px/1.5 var(--mono); color: rgba(245, 246, 238, .62); }
+  .hero .facts div + div { padding-left: 18px; border-left: 1px solid rgba(255,255,255,.1); }
+  .hero .facts b { display: block; color: var(--cream); font-weight: 500; letter-spacing: .02em; }
+
+  .ask { display: flex; align-items: center; gap: 8px; background: rgba(11, 11, 11, .55); backdrop-filter: blur(16px); border: 1px solid rgba(245, 246, 238, .22); border-radius: 14px; padding: 6px 6px 6px 16px; }
+  .ask input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-size: 15px; padding: 10px 0; color: var(--cream); }
+  .ask input::placeholder { color: rgba(245, 246, 238, .5); }
+  .ask .pill { padding: 10px 16px; }
+  .ask .pill:disabled { opacity: .55; cursor: wait; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chips button { background: rgba(245, 246, 238, .1); border: 1px solid rgba(245, 246, 238, .16); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; color: rgba(245, 246, 238, .85); cursor: pointer; }
+  .chips button:hover { background: rgba(245, 246, 238, .2); }
+
+  /* sections */
+  section { position: relative; padding: 120px var(--gutter); }
+  .head2 { margin: 18px 0 0; font-weight: 700; font-size: clamp(34px, 4.4vw, 56px); line-height: .98; letter-spacing: -.05em; color: var(--paper); max-width: 860px; }
+  .head2 span { color: var(--ash); font-weight: 500; }
+
+  /* result */
+  #basket-section { padding-top: 96px; padding-bottom: 96px; display: none; border-top: 1px solid var(--line); }
+  #basket-section.show { display: block; }
+  .result-wrap { display: grid; grid-template-columns: 1fr 1.05fr; gap: 64px; align-items: start; margin-top: 8px; }
+  .result-copy h3 { margin: 16px 0 14px; font-weight: 700; font-size: 34px; line-height: 1.02; letter-spacing: -.04em; color: var(--cream); }
+  .result-copy p { color: rgba(231, 233, 214, .75); font-size: 15px; margin: 0 0 14px; }
+  .result-copy .note { border-left: 2px solid var(--warn); padding-left: 14px; color: var(--paper); }
+  .result-copy .left-out { font-size: 14px; color: var(--ash); }
+  .result-copy .left-out b { color: var(--paper); font-weight: 500; }
+
+  .receipt { position: relative; background: #ecedd9; color: #16171a; border-radius: 6px; padding: 22px 24px 30px; transform: rotate(-1.6deg); box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 2px 0 rgba(0, 0, 0, .2);
+    -webkit-mask: radial-gradient(7px at 50% 100%, transparent 98%, #000) 50% 100% / 18px 100% repeat-x; mask: radial-gradient(7px at 50% 100%, transparent 98%, #000) 50% 100% / 18px 100% repeat-x; }
+  .receipt .r-top { display: flex; justify-content: space-between; font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #6d6f66; }
+  .receipt .r-total { font: 600 46px/1 var(--mono); letter-spacing: -.03em; margin: 14px 0 4px; }
+  .receipt .r-total small { font-size: 13px; letter-spacing: .08em; margin-left: 8px; color: #6d6f66; font-weight: 500; }
+  .receipt .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 16px 0 6px; }
+  .receipt .bar span { height: 100%; }
+  .r-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; padding: 13px 0; border-top: 1px dashed #c3c5b2; align-items: start; }
+  .r-row:first-of-type { border-top: 0; }
+  .r-row img, .r-row .ph { width: 26px; height: 26px; border-radius: 50%; background: #d9dac6; object-fit: cover; margin-top: 2px; }
+  .r-row .sym { font: 600 14px var(--mono); }
+  .r-row .sym em { font-style: normal; font-family: var(--sans); font-weight: 500; color: #6d6f66; font-size: 13px; margin-left: 6px; }
+  .r-row .why { font-size: 13px; line-height: 1.4; color: #3b3d38; margin-top: 3px; }
+  .r-row .meta { font: 11px var(--mono); color: #85877d; margin-top: 4px; }
+  .r-row .meta a { color: #85877d; }
+  .r-row .amt { text-align: right; font: 600 14px var(--mono); white-space: nowrap; }
+  .r-row .amt small { display: block; font-weight: 400; font-size: 11px; color: #85877d; margin-top: 2px; }
+  .r-row .stale { display: inline-block; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #9a5b00; margin-left: 6px; }
+  .receipt .r-foot { border-top: 1px solid #c3c5b2; margin-top: 6px; padding-top: 12px; display: flex; justify-content: space-between; gap: 12px; font: 11px var(--mono); color: #85877d; }
+
+  .working { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
+  .working div { display: flex; align-items: center; gap: 12px; font: 500 13px var(--mono); letter-spacing: .04em; color: var(--ash); }
+  .working div::before { content: ""; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ash); }
+  .working div.on { color: var(--cream); }
+  .working div.on::before { border-color: var(--cream); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .working div.done { color: var(--cream); }
+  .working div.done::before { background: var(--rise); border-color: var(--rise); }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .error { background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 18px; padding: 20px 24px; color: var(--ink); }
+  .err { margin-top: 26px; border: 1px solid rgba(240, 180, 76, .5); background: rgba(240, 180, 76, .08); border-radius: 12px; padding: 16px 18px; font-size: 15px; }
 
-  .basket { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
-  .basket .top { padding: 24px 24px 18px; }
-  .basket .understood { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; }
-  .basket h2 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
-  .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 18px 0 0; gap: 2px; }
-  .bar span { display: block; height: 100%; }
-  .rows { border-top: 1px solid var(--line); }
-  .row { display: grid; grid-template-columns: 40px 1fr 90px 110px; gap: 14px; align-items: center; padding: 16px 24px; border-bottom: 1px solid var(--line); }
-  .row img, .row .ph { width: 40px; height: 40px; border-radius: 10px; background: var(--paper); object-fit: contain; }
-  .row .sym { font-weight: 700; }
-  .row .sym small { font-weight: 400; color: var(--muted); margin-left: 6px; }
-  .row .why { color: var(--muted); font-size: 14px; margin-top: 2px; }
-  .row .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 4px; }
-  .row .meta a { color: var(--muted); }
-  .row .pct { font-family: var(--mono); font-size: 22px; font-weight: 600; text-align: right; }
-  .row .usd { text-align: right; font-family: var(--mono); font-size: 14px; }
-  .row .usd small { display: block; color: var(--muted); font-size: 12px; }
-  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
-  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; font-weight: 600; }
-  .note { margin: 0; padding: 18px 24px; background: var(--blue-soft); font-size: 15px; }
-  .note b { color: var(--blue); }
-  .skipped { padding: 14px 24px 18px; font-size: 14px; color: var(--muted); }
-  .skipped b { color: var(--ink); font-weight: 600; }
-  .foot { padding: 14px 24px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); font-family: var(--mono); }
+  /* how it works: tall scene cards */
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 56px; }
+  .card { position: relative; height: 520px; border-radius: 18px; overflow: hidden; background: var(--graphite); }
+  .card .copy { position: absolute; left: 0; right: 0; top: 0; padding: 26px; z-index: 2; }
+  .card .eyebrow { color: rgba(245, 246, 238, .78); }
+  .card h3 { margin: 12px 0 10px; font-weight: 700; font-size: 30px; line-height: 1.02; letter-spacing: -.035em; color: #fff; }
+  .card p { margin: 0; font-size: 14.5px; line-height: 1.45; color: rgba(255, 255, 255, .86); max-width: 300px; }
+  .card .go { position: absolute; right: 20px; bottom: 20px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; background: rgba(245, 246, 238, .88); color: var(--night); display: grid; place-items: center; font-size: 18px; }
+  .card .shade { position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 45%); }
 
-  section { padding: 56px 0 8px; }
-  section h3 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
-  section .sub { color: var(--muted); margin: 0 0 20px; }
-  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
-  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
-  .tile:hover { border-color: var(--ink); }
-  .tile .head { display: flex; gap: 10px; align-items: center; }
-  .tile img, .tile .ph { width: 28px; height: 28px; border-radius: 7px; background: var(--paper); object-fit: contain; }
-  .tile .sym { font-weight: 700; }
-  .tile .co { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 8px; }
-  .tile .px { font-family: var(--mono); font-size: 15px; margin-top: 2px; }
-  .tile .age { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  /* built-on strip */
+  .strip { position: relative; display: grid; grid-template-columns: 140px repeat(4, 1fr); align-items: center; padding: 0 var(--gutter); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); height: 92px; }
+  .strip > div { text-align: center; font-weight: 700; font-size: 17px; letter-spacing: -.01em; color: rgba(231, 233, 214, .82); border-left: 1px solid var(--line); height: 100%; display: grid; place-items: center; }
+  .strip > div:first-child { text-align: left; border-left: 0; font-weight: 400; font-size: 13px; color: var(--ash); place-items: center start; }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 64px; border-top: 1px solid var(--line); }
+  .stat { padding: 34px 32px 6px 0; }
+  .stat + .stat { padding-left: 32px; border-left: 1px solid var(--line); }
+  .stat .n { font-weight: 500; font-size: clamp(52px, 6vw, 84px); line-height: 1; letter-spacing: -.05em; color: var(--paper); }
+  .stat p { margin: 18px 0 10px; font-size: 15px; color: rgba(231, 233, 214, .82); max-width: 300px; }
+  .stat .src { font-size: 12px; color: var(--ash); }
+
+  /* shelf */
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin-top: 56px; }
+  .tile { background: var(--graphite); border: 1px solid var(--line); border-radius: 14px; padding: 20px; text-align: left; cursor: pointer; transition: border-color .2s, transform .2s; }
+  .tile:hover { border-color: rgba(231, 233, 214, .35); transform: translateY(-2px); }
+  .tile .t-head { display: flex; align-items: center; gap: 10px; }
+  .tile img, .tile .ph { width: 26px; height: 26px; border-radius: 50%; background: #222; object-fit: cover; }
+  .tile .sym { font: 600 14px var(--mono); color: var(--cream); }
+  .tile .co { margin-top: 14px; font-size: 13px; color: var(--ash); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .px { font: 500 20px var(--mono); letter-spacing: -.02em; color: var(--paper); margin-top: 2px; }
+  .tile .age { font: 11px var(--mono); color: var(--ash); margin-top: 6px; }
   .tile .age.stale { color: var(--warn); }
 
-  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .how div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-  .how b { display: block; margin-bottom: 4px; }
-  .how p { margin: 0; color: var(--muted); font-size: 14px; }
+  /* footer */
+  footer { position: relative; border-top: 1px solid var(--line); padding: 56px var(--gutter) 0; overflow: hidden; }
+  .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 32px; }
+  .foot-grid p { color: var(--ash); font-size: 14px; max-width: 360px; margin: 14px 0 0; }
+  .foot-grid h4 { margin: 0 0 14px; font: 500 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ash); }
+  .foot-grid .logo { display: inline-flex; margin: 0; }
+  .foot-grid div > a:not(.logo) { display: block; font-size: 14px; text-decoration: none; margin-bottom: 8px; color: var(--paper); }
+  .legal { margin-top: 40px; font-size: 12.5px; color: var(--ash); max-width: 760px; line-height: 1.55; }
+  .closer { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-top: 64px; padding: 48px 0 56px; border-top: 1px solid var(--line); text-decoration: none; }
+  .closer-q { font-weight: 500; font-size: clamp(44px, 8vw, 120px); line-height: .92; letter-spacing: -.055em;
+    background: linear-gradient(180deg, #f0c09a 0%, #a58fb4 38%, #3f5aa6 72%, #16306b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .closer-go { font: 500 14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--cream); border-bottom: 1px solid var(--blue-soft); padding-bottom: 4px; white-space: nowrap; }
+  .closer:hover .closer-go { color: var(--blue-soft); }
 
-  footer { padding: 48px 0 56px; color: var(--muted); font-size: 13px; }
-  footer p { max-width: 700px; }
-
-  @media (max-width: 640px) {
-    .row { grid-template-columns: 36px 1fr 70px; }
-    .row .usd { grid-column: 2 / 4; text-align: left; }
-    .row .usd small { display: inline; margin-left: 8px; }
-    .how { grid-template-columns: 1fr; }
-    .ask { flex-direction: column; align-items: stretch; padding: 12px; }
+  @media (max-width: 900px) {
+    header nav { display: none; }
+    .hero .lead { top: 120px; }
+    .hero h1 { min-height: 3.84em; }
+    .hero .facts { display: none; }
+    .cards, .stats, .result-wrap, .foot-grid { grid-template-columns: 1fr; }
+    .stat + .stat { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .card { height: 440px; }
+    .strip { grid-template-columns: repeat(2, 1fr); height: auto; }
+    .strip > div { height: 64px; }
+    .receipt { transform: none; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brand"><span class="dot"></span> Basket Agent</div>
-    <div class="live"><i></i><span id="live">Reading prices on Base…</span></div>
-  </header>
 
+<header id="nav">
+  <a class="logo" href="#top"><span class="mark"><i></i><i></i><i></i></span>basket</a>
+  <nav>
+    <a href="#how">How it works</a>
+    <a href="#why">Why basket</a>
+    <a href="#shelf">The shelf</a>
+  </nav>
+  <a class="pill" href="#top" id="nav-cta">Build a basket <span aria-hidden="true">→</span></a>
+</header>
+
+<main id="top">
+  <!-- hero -->
   <div class="hero">
-    <h1>Say what you want to own. Get a basket of <em>real stocks on Base</em>.</h1>
-    <p>An agent picks from the Coinbase tokenized stocks live on Base, sets the weights, and tells you why. Every price comes from an onchain feed, read the moment you ask.</p>
-
-    <form class="ask" id="ask">
-      <textarea id="q" rows="1" maxlength="500" placeholder="e.g. $500 into the companies building AI"></textarea>
-      <button id="go" type="submit">Build basket</button>
-    </form>
-    <div class="chips" id="chips">
-      <button type="button">$500 into the companies building AI</button>
-      <button type="button">Big tech, equal weight, $1,000</button>
-      <button type="button">Bitcoin exposure without holding bitcoin</button>
-      <button type="button">$250, nothing that's mostly a chip company</button>
+    <div class="scene" data-scene="hero"></div>
+    <div class="ticker" aria-label="Live prices on Base"><div class="track" id="tape"></div></div>
+    <div class="lead">
+      <div class="kicker"><i></i>An agent for the stocks on Base</div>
+      <h1>I want <span class="typed" id="typed"></span><span class="caret"></span></h1>
+      <form class="ask" id="ask">
+        <input id="q" maxlength="500" autocomplete="off" placeholder="Tell it what you want to own">
+        <button class="pill" id="go" type="submit">Build basket <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="chips" id="chips">
+        <button type="button">$500 into the companies building AI</button>
+        <button type="button">Big tech, equal weight, $1,000</button>
+        <button type="button">Bitcoin exposure without holding bitcoin</button>
+      </div>
+    </div>
+    <div class="facts">
+      <div><b>Prices</b>Chainlink NAV feeds on Base</div>
+      <div><b>Picks</b>Claude, from the live list only</div>
+      <div><b>Math</b>Checked by the server, not the model</div>
     </div>
   </div>
 
-  <div id="result" aria-live="polite"></div>
-
-  <section>
-    <h3>What the agent can pick from</h3>
-    <p class="sub">Every Coinbase stock on Base with a live price feed. Tap one to ask about it.</p>
-    <div class="shelf" id="shelf"></div>
-  </section>
-
-  <section>
-    <h3>How it works</h3>
-    <div class="how">
-      <div><b>1. Live prices</b><p>The server reads each stock's NAV from its Chainlink feed on Base. Feeds older than 24 hours are marked stale.</p></div>
-      <div><b>2. The agent picks</b><p>Claude reads your request and the list, picks names and weights, and writes a reason for each one. It can't add names that aren't on the list.</p></div>
-      <div><b>3. We check the math</b><p>The server drops anything not on the list, makes weights add to 100, and works out dollars and token amounts from the onchain price.</p></div>
+  <!-- result -->
+  <section id="basket-section" aria-live="polite">
+    <div class="grid-lines"></div>
+    <div class="eyebrow">Your basket</div>
+    <div class="result-wrap">
+      <div class="result-copy" id="result-copy"></div>
+      <div id="result-receipt"></div>
     </div>
   </section>
 
-  <footer>
-    <p><b>Not investment advice.</b> Baskets are suggestions from an AI agent, for information only. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Check contracts on Basescan before you trade.</p>
-  </footer>
-</div>
+  <!-- how it works -->
+  <section id="how">
+    <div class="grid-lines"></div>
+    <div class="eyebrow">How it works</div>
+    <h2 class="head2">One sentence in. <span>A basket of real stocks out, priced from the chain and checked before you see it.</span></h2>
+    <div class="cards">
+      <div class="card">
+        <div class="scene" data-scene="dusk"></div><div class="shade"></div>
+        <div class="copy"><div class="eyebrow">Say it</div><h3>Ask like you'd ask a friend.</h3><p>"$500 into AI." "Big tech, no Tesla." Plain words, any budget.</p></div>
+        <a class="go" href="#top" aria-label="Try it">↗</a>
+      </div>
+      <div class="card">
+        <div class="scene" data-scene="picks"></div><div class="shade"></div>
+        <div class="copy"><div class="eyebrow">The agent picks</div><h3>Names, weights, reasons.</h3><p>Claude picks only from stocks with a live feed on Base, and writes one line on why each one is there.</p></div>
+        <a class="go" href="#shelf" aria-label="See the shelf">↗</a>
+      </div>
+      <div class="card">
+        <div class="scene" data-scene="night"></div><div class="shade"></div>
+        <div class="copy"><div class="eyebrow">Checked onchain</div><h3>The math isn't the model's.</h3><p>The server drops anything not on the list, makes weights add to 100 and prices every token from its Chainlink feed.</p></div>
+        <a class="go" href="#why" aria-label="Why basket">↗</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip">
+    <div>Built on</div><div>Base</div><div>Chainlink</div><div>Coinbase stocks</div><div>Claude</div>
+  </div>
+
+  <!-- why -->
+  <section id="why">
+    <div class="grid-lines"></div>
+    <div class="eyebrow">Why basket</div>
+    <h2 class="head2">Real stocks now live on Base. <span>Picking a basket of them still means reading thirteen price feeds yourself.</span></h2>
+    <div class="stats">
+      <div class="stat"><div class="n" id="s-count">—</div><p>Coinbase stocks on Base with a live NAV feed right now. That's the whole list the agent picks from.</p><div class="src">Source: Coinbase tokenized stocks API</div></div>
+      <div class="stat"><div class="n" id="s-fresh">—</div><p>since the freshest price feed updated. Each one is read from Base the moment you ask.</p><div class="src">Source: Chainlink feeds on Base</div></div>
+      <div class="stat"><div class="n" id="s-stale">—</div><p>feeds older than 24 hours. Those names are left out unless you ask for them by name.</p><div class="src">Rule: stale after 24 h</div></div>
+    </div>
+  </section>
+
+  <!-- shelf -->
+  <section id="shelf">
+    <div class="grid-lines"></div>
+    <div class="eyebrow">The shelf</div>
+    <h2 class="head2">What the agent can pick from. <span>Tap a stock to build around it.</span></h2>
+    <div class="shelf" id="shelf-grid"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="foot-grid">
+    <div><a class="logo" href="#top"><span class="mark"><i></i><i></i><i></i></span>basket</a><p>Stock baskets picked by an agent, priced from Chainlink feeds on Base.</p></div>
+    <div><h4>Product</h4><a href="#how">How it works</a><a href="#why">Why basket</a><a href="#shelf">The shelf</a></div>
+    <div><h4>Check it</h4><a href="https://basescan.org" target="_blank" rel="noopener">Basescan</a><a href="https://github.com/Nifemi0/base-stock-index" target="_blank" rel="noopener">Source</a></div>
+  </div>
+  <p class="legal">Not investment advice. Baskets are suggestions from an AI agent, for information only. Coinbase tokenized stocks are issued by Coinbase Onchain SPV Ltd (ADGM) and are not available to US persons. Check every contract on Basescan before you trade.</p>
+  <a class="closer" href="#top" id="closer">
+    <span class="closer-q">What do you want to own?</span>
+    <span class="closer-go">Ask the agent <span aria-hidden="true">→</span></span>
+  </a>
+</footer>
 
 <script>
-const COLORS = ["#1f4dff", "#ff5a36", "#14a37f", "#f2b705", "#8a3ffc", "#e0218a", "#0aa1c4", "#6b6f76"];
+/* ---------- our scenes: blue-hour sea, glowing blocks, drawn in SVG ---------- */
+const SCENES = {
+  hero:  { sky: ["#081230", "#16306b", "#3f5aa6", "#a58fb4", "#f0c09a"], sea: ["#3a4f8c", "#17264f", "#060b1c"], cloud: "#f6dccb", clouds: .42, glow: "#bcd0ff", horizon: .64, object: "cluster", seed: 5, x: .74 },
+  dusk:  { sky: ["#2a1f4a", "#6b3f78", "#c56f7f", "#f3a47c", "#ffd9a8"], sea: ["#7a4a6a", "#3a2240", "#140a18"], cloud: "#ffd7c2", clouds: .38, glow: "#ffd6a0", horizon: .7, object: "bubble", seed: 11 },
+  picks: { sky: ["#1b3f86", "#3d6fc4", "#86a9e0", "#d6def0", "#f4efe2"], sea: ["#4a6fb0", "#24417a", "#0b1835"], cloud: "#ffffff", clouds: .5, glow: "#e9f0ff", horizon: .66, object: "bars", seed: 7 },
+  night: { sky: ["#03060f", "#0a1430", "#16285a", "#2b3f7a", "#4a5c94"], sea: ["#1a2850", "#0b1430", "#03060f"], cloud: "#8fa3d6", clouds: .22, glow: "#7fb0ff", horizon: .7, object: "chain", seed: 19 },
+};
+
+function sceneSVG(name, w = 1200, h = 800) {
+  const s = SCENES[name], id = name + Math.random().toString(36).slice(2, 6), hy = Math.round(h * s.horizon), cx = w * (s.x ?? .5);
+  const dark = 'fill="#0a0f1f"';
+  let shape = "";
+  if (s.object === "cluster") {
+    // a loose woven stack of blocks: the basket
+    const cubes = [[-120, 90, 46], [-62, 120, 58], [8, 104, 70], [86, 128, 54], [146, 86, 40], [-30, 190, 50], [52, 206, 44], [-96, 176, 36]];
+    shape = cubes.map(([dx, up, sz]) => `<rect x="${cx + dx - sz / 2}" y="${hy - up - sz / 2}" width="${sz}" height="${sz}" rx="${sz * .14}" ${dark}/>`).join("");
+  } else if (s.object === "bubble") {
+    shape = `<path d="M${cx - 90} ${hy - 200} h180 a16 16 0 0 1 16 16 v84 a16 16 0 0 1 -16 16 h-120 l-34 32 v-32 h-26 a16 16 0 0 1 -16 -16 v-84 a16 16 0 0 1 16 -16z" ${dark}/>`;
+  } else if (s.object === "bars") {
+    shape = [-160, -80, 0, 80].map((dx, i) => { const bh = 46 + i * 34; return `<rect x="${cx + dx - 26}" y="${hy - 40 - bh}" width="52" height="${bh}" rx="6" ${dark}/>`; }).join("");
+  } else if (s.object === "chain") {
+    shape = [-2, -1, 0, 1, 2].map((i) => `<rect x="${cx + i * 62 - 22}" y="${hy - 140}" width="44" height="44" rx="8" ${dark}/>`).join("")
+      + [-1.5, -.5, .5, 1.5].map((i) => `<rect x="${cx + i * 62 - 9}" y="${hy - 120}" width="18" height="4" rx="2" ${dark}/>`).join("");
+  }
+  const lit = shape.replaceAll(dark, `fill="${s.glow}"`);
+  const edged = shape.replaceAll(dark, `${dark} stroke="${s.glow}" stroke-opacity=".7" stroke-width="1.5"`);
+  let stars = "";
+  if (name === "night" || name === "hero") {
+    const n = name === "night" ? 90 : 40;
+    for (let i = 0; i < n; i++) {
+      const x = ((i * 9301 + 49297) % 233280) / 233280 * w, y = ((i * 7919 + 1237) % 1000) / 1000 * hy * (name === "hero" ? .35 : .75);
+      stars += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(i % 3) * .45 + .5}" fill="#fff" opacity="${.2 + (i % 5) * .12}"/>`;
+    }
+  }
+  const objects = `<ellipse cx="${cx}" cy="${hy - 120}" rx="260" ry="170" fill="url(#ha${id})"/><g filter="url(#g${id})">${lit}${lit}</g><g filter="url(#g2${id})">${lit}</g>${edged}`;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1">${s.sky.map((c, i) => `<stop offset="${((i / (s.sky.length - 1)) * s.horizon).toFixed(3)}" stop-color="${c}"/>`).join("")}</linearGradient>
+      <linearGradient id="sea${id}" x1="0" y1="0" x2="0" y2="1">${s.sea.map((c, i) => `<stop offset="${i / (s.sea.length - 1)}" stop-color="${c}"/>`).join("")}</linearGradient>
+      <filter id="cl${id}" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency=".0022 .012" numOctaves="5" seed="${s.seed}"/>
+        <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 5 ${(-3.25 + s.clouds * .9).toFixed(2)}"/>
+        <feGaussianBlur stdDeviation="3"/>
+      </filter>
+      <filter id="rip${id}" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="2" seed="${s.seed + 2}" result="t"/>
+        <feDisplacementMap in="SourceGraphic" in2="t" scale="22" xChannelSelector="R" yChannelSelector="G"/>
+        <feGaussianBlur stdDeviation="1.2"/>
+      </filter>
+      <filter id="wv${id}" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency=".003 .18" numOctaves="2" seed="${s.seed + 4}"/>
+        <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 3 -1.75"/>
+      </filter>
+      <filter id="g${id}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="28"/></filter>
+      <filter id="g2${id}" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="6"/></filter>
+      <radialGradient id="ha${id}"><stop offset="0" stop-color="${s.glow}" stop-opacity=".55"/><stop offset=".5" stop-color="${s.glow}" stop-opacity=".16"/><stop offset="1" stop-color="${s.glow}" stop-opacity="0"/></radialGradient>
+      <linearGradient id="fade${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <mask id="m${id}"><rect y="${hy}" width="${w}" height="${h - hy}" fill="url(#fade${id})"/></mask>
+      <clipPath id="c${id}"><rect width="${w}" height="${hy}"/></clipPath>
+    </defs>
+    <rect width="${w}" height="${h}" fill="url(#sky${id})"/>
+    ${stars}
+    <rect width="${w}" height="${hy}" filter="url(#cl${id})" fill="${s.cloud}" opacity=".7" style="mix-blend-mode:soft-light"/>
+    <rect width="${w}" height="${hy}" filter="url(#cl${id})" opacity=".35"/>
+    <rect y="${hy}" width="${w}" height="${h - hy}" fill="url(#sea${id})"/>
+    <g mask="url(#m${id})"><g transform="translate(0 ${2 * hy}) scale(1 -1)" filter="url(#rip${id})"><g clip-path="url(#c${id})"><rect width="${w}" height="${hy}" fill="url(#sky${id})"/>${objects}</g></g></g>
+    <rect y="${hy}" width="${w}" height="${h - hy}" filter="url(#wv${id})" opacity=".18"/>
+    <rect y="${hy - .5}" width="${w}" height="1" fill="#fff" opacity=".25"/>
+    ${objects}
+  </svg>`;
+}
+document.querySelectorAll("[data-scene]").forEach((el) => {
+  const card = el.closest(".card");
+  el.innerHTML = card ? sceneSVG(el.dataset.scene, 600, 1040) : sceneSVG(el.dataset.scene, 1600, 1000);
+});
+
+/* ---------- nav ---------- */
+const nav = document.getElementById("nav");
+addEventListener("scroll", () => nav.classList.toggle("solid", scrollY > 40), { passive: true });
+
+/* ---------- data ---------- */
+const COLORS = ["#3358e0", "#e08a5a", "#8a6fb0", "#1fa874", "#c9a227", "#4f9be0", "#c0566e", "#6d6f66"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 10 ? 4 : 2 });
-const ago = (m) => m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
-const icon = (r, cls = "") => r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy">` : `<span class="ph"></span>`;
+const ago = (m) => m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+const img = (r) => r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy">` : `<span class="ph"></span>`;
 
 async function loadShelf() {
   try {
     const res = await fetch("/api/universe");
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
-    $("live").textContent = `${data.names.length} stocks live on Base`;
-    $("shelf").innerHTML = data.names.map((n) => `
+    const names = data.names;
+    const tape = names.map((n) => `<span><i class="${n.ageMinutes > 1440 ? "stale" : ""}"></i><b>${esc(n.symbol)}</b>${usd(n.price)}<em>${ago(n.ageMinutes)}</em></span>`).join("");
+    $("tape").innerHTML = tape + tape;
+    $("s-count").textContent = names.length;
+    $("s-fresh").textContent = ago(Math.min(...names.map((n) => n.ageMinutes)));
+    $("s-stale").textContent = names.filter((n) => n.ageMinutes > 1440).length;
+    $("shelf-grid").innerHTML = names.map((n) => `
       <button class="tile" type="button" data-sym="${esc(n.symbol)}" data-co="${esc(n.name)}">
-        <div class="head">${icon(n)}<span class="sym">${esc(n.symbol)}</span></div>
+        <div class="t-head">${img(n)}<span class="sym">${esc(n.symbol)}</span></div>
         <div class="co">${esc(n.name)}</div>
         <div class="px">${usd(n.price)}</div>
-        <div class="age ${n.ageMinutes > 1440 ? "stale" : ""}">updated ${ago(n.ageMinutes)}</div>
+        <div class="age ${n.ageMinutes > 1440 ? "stale" : ""}">feed ${ago(n.ageMinutes)} ago</div>
       </button>`).join("");
-  } catch (e) {
-    $("live").textContent = "Couldn't read prices on Base";
+  } catch {
+    $("s-count").textContent = "–";
   }
 }
 
-$("shelf").addEventListener("click", (e) => {
+$("shelf-grid").addEventListener("click", (e) => {
   const t = e.target.closest(".tile");
   if (!t) return;
   $("q").value = `A basket built around ${t.dataset.co} (${t.dataset.sym}), plus what fits next to it`;
-  $("q").focus();
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  scrollTo({ top: 0, behavior: "smooth" });
+  setTimeout(() => $("q").focus(), 500);
 });
-
 $("chips").addEventListener("click", (e) => {
   if (e.target.tagName !== "BUTTON") return;
   $("q").value = e.target.textContent;
   $("ask").requestSubmit();
 });
 
-$("q").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("ask").requestSubmit(); }
-});
-
-function working(step) {
+/* ---------- agent ---------- */
+function showSection() {
+  $("basket-section").classList.add("show");
+  $("basket-section").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function working(step, request) {
   const steps = ["Reading price feeds on Base", "Agent is picking names and weights", "Checking the math"];
-  $("result").innerHTML = `<div class="working"><ol>${steps.map((s, i) =>
-    `<li class="${i < step ? "done" : i === step ? "on" : ""}">${s}</li>`).join("")}</ol></div>`;
+  $("result-copy").innerHTML = `<h3>${esc(request)}</h3><div class="working">${steps.map((s, i) =>
+    `<div class="${i < step ? "done" : i === step ? "on" : ""}">${s}</div>`).join("")}</div>`;
+  $("result-receipt").innerHTML = "";
 }
 
 function render(b) {
-  const segs = b.picks.map((p, i) => `<span style="width:${p.weightPct}%;background:${COLORS[i % COLORS.length]}" title="${esc(p.symbol)} ${p.weightPct.toFixed(0)}%"></span>`).join("");
+  const total = b.budgetUsd;
+  $("result-copy").innerHTML = `
+    <div class="eyebrow">${b.picks.length} names${total ? " · " + usd(total) : ""}</div>
+    <h3>${esc(b.understood)}</h3>
+    ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}
+    ${b.skipped.length ? `<p class="left-out">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</p>` : ""}
+    <p class="left-out">Weights and amounts are computed by the server from the onchain price, not by the model.</p>`;
+  const bar = b.picks.map((p, i) => `<span style="width:${p.weightPct}%;background:${COLORS[i % COLORS.length]}"></span>`).join("");
   const rows = b.picks.map((p, i) => `
-    <div class="row">
-      ${icon(p)}
+    <div class="r-row">
+      ${img(p)}
       <div>
-        <div class="sym"><span class="swatch" style="background:${COLORS[i % COLORS.length]}"></span>${esc(p.symbol)}<small>${esc(p.name)}</small>${p.stale ? `<span class="tag">stale price</span>` : ""}</div>
+        <div class="sym">${esc(p.symbol)}<em>${esc(p.name)}</em>${p.stale ? `<span class="stale">stale</span>` : ""}</div>
         <div class="why">${esc(p.reason)}</div>
-        <div class="meta">NAV ${usd(p.price)} · updated ${ago(p.ageMinutes)} · <a href="https://basescan.org/address/${esc(p.contract)}" target="_blank" rel="noopener">contract</a></div>
+        <div class="meta"><span style="color:${COLORS[i % COLORS.length]}">■</span> ${p.weightPct.toFixed(p.weightPct % 1 ? 1 : 0)}% · NAV ${usd(p.price)} · feed ${ago(p.ageMinutes)} ago · <a href="https://basescan.org/address/${esc(p.contract)}" target="_blank" rel="noopener">contract</a></div>
       </div>
-      <div class="pct">${p.weightPct.toFixed(p.weightPct % 1 ? 1 : 0)}%</div>
-      <div class="usd">${p.usd != null ? `${usd(p.usd)}<small>${p.tokens.toFixed(4)} ${esc(p.symbol)}</small>` : `<small>no amount given</small>`}</div>
+      <div class="amt">${p.usd != null ? usd(p.usd) + `<small>${p.tokens.toFixed(4)}</small>` : p.weightPct.toFixed(0) + "%"}</div>
     </div>`).join("");
-  const skipped = b.skipped.length
-    ? `<div class="skipped">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</div>` : "";
-  $("result").innerHTML = `
-    <div class="basket">
-      <div class="top">
-        <p class="understood">${b.budgetUsd ? usd(b.budgetUsd) + " · " : ""}${b.picks.length} names</p>
-        <h2>${esc(b.understood)}</h2>
-        <div class="bar">${segs}</div>
-      </div>
-      <div class="rows">${rows}</div>
-      ${b.note ? `<p class="note"><b>Worth knowing:</b> ${esc(b.note)}</p>` : ""}
-      ${skipped}
-      <div class="foot">Prices read from Base at ${new Date(b.pricesReadAt).toUTCString()} · picks by ${esc(b.model)} · weights and amounts computed by the server</div>
+  $("result-receipt").innerHTML = `
+    <div class="receipt">
+      <div class="r-top"><span>Basket</span><span>${new Date(b.pricesReadAt).toISOString().slice(0, 16).replace("T", " ")} UTC</span></div>
+      <div class="r-total">${total ? usd(total).replace("$", "$") : b.picks.length + " names"}<small>${total ? "USD" : ""}</small></div>
+      <div class="bar">${bar}</div>
+      ${rows}
+      <div class="r-foot"><span>Priced on Base · Chainlink NAV</span><span>${esc(b.model)}</span></div>
     </div>`;
 }
 
@@ -239,23 +486,47 @@ $("ask").addEventListener("submit", async (e) => {
   const request = $("q").value.trim();
   if (!request) return $("q").focus();
   $("go").disabled = true;
-  working(0);
-  const t1 = setTimeout(() => working(1), 700);
+  working(0, request);
+  showSection();
+  const t1 = setTimeout(() => working(1, request), 700);
   try {
     const res = await fetch("/api/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ request }) });
     const data = await res.json();
     clearTimeout(t1);
     if (!res.ok) throw new Error(data.error || "Something went wrong.");
-    working(2);
-    await new Promise((r) => setTimeout(r, 250));
+    working(2, request);
+    await new Promise((r) => setTimeout(r, 300));
     render(data);
   } catch (err) {
     clearTimeout(t1);
-    $("result").innerHTML = `<div class="error">${esc(err.message)}</div>`;
+    $("result-copy").innerHTML = `<h3>${esc(request)}</h3><div class="err">${esc(err.message)}</div>`;
   } finally {
     $("go").disabled = false;
   }
 });
+
+/* ---------- typing prompt ---------- */
+const WANTS = [
+  "$500 in the companies building AI.",
+  "big tech, but no Tesla.",
+  "bitcoin exposure without holding bitcoin.",
+  "the chips behind every data center.",
+  "a $250 starter basket.",
+];
+(async function typeLoop() {
+  const el = $("typed");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = WANTS[0]; return; }
+  for (let i = 0; ; i = (i + 1) % WANTS.length) {
+    const w = WANTS[i];
+    for (let k = 1; k <= w.length; k++) { el.textContent = w.slice(0, k); await sleep(42 + Math.random() * 40); }
+    $("q").placeholder = "I want " + w.replace(/\.$/, "");
+    await sleep(2200);
+    for (let k = w.length; k >= 0; k--) { el.textContent = w.slice(0, k); await sleep(18); }
+    await sleep(300);
+  }
+})();
+$("closer").addEventListener("click", (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => $("q").focus(), 600); });
 
 loadShelf();
 </script>
