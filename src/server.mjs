@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 try { process.loadEnvFile(fileURLToPath(new URL("../.env", import.meta.url))); } catch {}
 
 import { readUniverse } from "./feeds.mjs";
+import { readMarkets } from "./market.mjs";
 import { askAgent, AgentError } from "./agent.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -22,7 +23,11 @@ const PUBLIC = new Set(["/index.html", "/data/index.json"]);
 let cache = null;
 async function universe() {
   if (cache && Date.now() - cache.at < UNIVERSE_TTL_MS) return cache;
-  cache = { at: Date.now(), rows: await readUniverse() };
+  const rows = await readUniverse();
+  // Market data is a bonus: if DexScreener is down, baskets still work without buy links.
+  const markets = await readMarkets(rows.map((r) => r.contract)).catch((e) => { console.error("markets:", e.message); return new Map(); });
+  for (const r of rows) r.market = markets.get(r.contract.toLowerCase()) ?? null;
+  cache = { at: Date.now(), rows };
   return cache;
 }
 

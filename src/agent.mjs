@@ -4,8 +4,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { STALE_AFTER_MINUTES, isStale } from "./index-math.mjs";
+import { planBasket } from "./planner.mjs";
+import { buyUrl } from "./market.mjs";
 
 export const MODEL = "claude-opus-5-5";
+export const RULES = "rules engine";
 
 const PlanSchema = z.object({
   understood: z.string().describe("One sentence restating what the user asked for, in plain words."),
@@ -36,6 +39,7 @@ Rules:
 - A feed older than ${STALE_AFTER_MINUTES / 60} hours is stale. Leave stale names out unless the user asks for them by name, and say so in "skipped".
 - If the request cannot be met from the list, build the closest basket you can and say plainly in "note" what is missing.
 - Reasons are about the company and how it fits the request. Do not predict prices or returns.
+- pool_liquidity_usd is how much money sits in the stock's main trading pool on Base. Keep each pick's dollar amount under about 2% of it, or leave the name out and say why in "skipped".
 - Write for someone who is not a finance person: short sentences, no jargon.`;
 
 let client;
@@ -51,12 +55,21 @@ export class AgentError extends Error {
   }
 }
 
+export const hasClaude = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+
+// Claude when the server has credentials, the rules-based picker otherwise.
 export async function askAgent(request, universe) {
+  if (!hasClaude()) return finalizePlan(planBasket(request, universe), universe, Date.now(), RULES);
+  return askClaude(request, universe);
+}
+
+async function askClaude(request, universe) {
   const list = universe.map((u) => ({
     symbol: u.symbol,
     company: u.name,
     nav_usd: Number(u.price.toFixed(4)),
     feed_age_minutes: u.ageMinutes,
+    pool_liquidity_usd: u.market ? Math.round(u.market.liquidityUsd) : null,
   }));
 
   let response;
@@ -93,7 +106,7 @@ export async function askAgent(request, universe) {
 // Checks the model's plan against the live list and does the arithmetic ourselves:
 // unknown symbols are dropped, weights are renormalised to 100, and dollar amounts
 // and token counts come from the NAV we read, never from the model.
-export function finalizePlan(plan, universe, now = Date.now()) {
+export function finalizePlan(plan, universe, now = Date.now(), pickedBy = MODEL) {
   const bySymbol = new Map(universe.map((u) => [u.symbol.toLowerCase(), u]));
   const seen = new Set();
   const dropped = [];
@@ -129,6 +142,8 @@ export function finalizePlan(plan, universe, now = Date.now()) {
       reason,
       usd,
       tokens: usd != null ? usd / row.price : null,
+      market: row.market ?? null,
+      buyUrl: buyUrl(row.market, row.contract, usd),
     };
   });
   picks.sort((a, b) => b.weightPct - a.weightPct);
@@ -140,6 +155,6 @@ export function finalizePlan(plan, universe, now = Date.now()) {
     skipped: [...plan.skipped.filter((s) => !seen.has(s.symbol)), ...dropped],
     note: plan.note,
     builtAt: new Date(now).toISOString(),
-    model: MODEL,
+    model: pickedBy,
   };
 }

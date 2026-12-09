@@ -119,6 +119,9 @@
   .r-row .amt { text-align: right; font: 600 14px var(--mono); white-space: nowrap; }
   .r-row .amt small { display: block; font-weight: 400; font-size: 11px; color: #85877d; margin-top: 2px; }
   .r-row .stale { display: inline-block; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #9a5b00; margin-left: 6px; }
+  .r-row .buy { display: inline-block; margin-top: 8px; padding: 5px 10px; border-radius: 6px; background: #16171a; color: #ecedd9; font: 600 11px var(--mono); letter-spacing: .04em; text-decoration: none; }
+  .r-row .buy:hover { background: #3358e0; }
+  .r-row .gap { color: #9a5b00; }
   .receipt .r-foot { border-top: 1px solid #c3c5b2; margin-top: 6px; padding-top: 12px; display: flex; justify-content: space-between; gap: 12px; font: 11px var(--mono); color: #85877d; }
 
   .working { display: flex; flex-direction: column; gap: 14px; margin-top: 30px; }
@@ -224,7 +227,7 @@
     </div>
     <div class="facts">
       <div><b>Prices</b>Chainlink NAV feeds on Base</div>
-      <div><b>Picks</b>Claude, from the live list only</div>
+      <div><b>Picks</b>The agent, from the live list only</div>
       <div><b>Math</b>Checked by the server, not the model</div>
     </div>
   </div>
@@ -252,7 +255,7 @@
       </div>
       <div class="card">
         <div class="scene" data-scene="picks"></div><div class="shade"></div>
-        <div class="copy"><div class="eyebrow">The agent picks</div><h3>Names, weights, reasons.</h3><p>Claude picks only from stocks with a live feed on Base, and writes one line on why each one is there.</p></div>
+        <div class="copy"><div class="eyebrow">The agent picks</div><h3>Names, weights, reasons.</h3><p>The agent picks only from stocks with a live feed and a real trading pool on Base, and writes one line on why each one is there.</p></div>
         <a class="go" href="#shelf" aria-label="See the shelf">↗</a>
       </div>
       <div class="card">
@@ -395,6 +398,8 @@ const COLORS = ["#3358e0", "#e08a5a", "#8a6fb0", "#1fa874", "#c9a227", "#4f9be0"
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 10 ? 4 : 2 });
+const money = (n) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}k` : `$${Math.round(n)}`;
+const pct = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
 const ago = (m) => m < 1 ? "<1m" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 const img = (r) => r.icon ? `<img src="${esc(r.icon)}" alt="" loading="lazy">` : `<span class="ph"></span>`;
 
@@ -412,7 +417,7 @@ async function loadShelf() {
         <div class="t-head">${img(n)}<span class="sym">${esc(n.symbol)}</span></div>
         <div class="co">${esc(n.name)}</div>
         <div class="px">${usd(n.price)}</div>
-        <div class="age ${n.ageMinutes > 1440 ? "stale" : ""}">feed ${ago(n.ageMinutes)} ago</div>
+        <div class="age ${n.ageMinutes > 1440 ? "stale" : ""}">feed ${ago(n.ageMinutes)} ago${n.market ? ` · pool ${money(n.market.liquidityUsd)}` : ""}</div>
       </button>`).join("");
   } catch {
     $("s-count").textContent = "–";
@@ -451,7 +456,8 @@ function render(b) {
     <h3>${esc(b.understood)}</h3>
     ${b.note ? `<p class="note">${esc(b.note)}</p>` : ""}
     ${b.skipped.length ? `<p class="left-out">Left out: ${b.skipped.map((s) => `<b>${esc(s.symbol)}</b> ${esc(s.reason)}`).join(" · ")}</p>` : ""}
-    <p class="left-out">Weights and amounts are computed by the server from the onchain price, not by the model.</p>`;
+    <p class="left-out"><b>To buy:</b> each Buy link opens Aerodrome or Uniswap on Base with USDC → the stock already picked${total ? ". Type in the dollar amount from the receipt" : ""}. You confirm the swap in your own wallet; nothing is bought for you.</p>
+    <p class="left-out">Picked by ${b.model === "rules engine" ? "the built-in rules engine" : esc(b.model)}. Weights and amounts are worked out by the server from the onchain price.</p>`;
   const bar = b.picks.map((p, i) => `<span style="width:${p.weightPct}%;background:${COLORS[i % COLORS.length]}"></span>`).join("");
   const rows = b.picks.map((p, i) => `
     <div class="r-row">
@@ -460,8 +466,10 @@ function render(b) {
         <div class="sym">${esc(p.symbol)}<em>${esc(p.name)}</em>${p.stale ? `<span class="stale">stale</span>` : ""}</div>
         <div class="why">${esc(p.reason)}</div>
         <div class="meta"><span style="color:${COLORS[i % COLORS.length]}">■</span> ${p.weightPct.toFixed(p.weightPct % 1 ? 1 : 0)}% · NAV ${usd(p.price)} · feed ${ago(p.ageMinutes)} ago · <a href="https://basescan.org/address/${esc(p.contract)}" target="_blank" rel="noopener">contract</a></div>
+        ${p.market ? `<div class="meta">${esc(p.market.dex)} pool ${money(p.market.liquidityUsd)} · trades at ${usd(p.market.priceUsd)} <span class="${Math.abs(p.market.priceUsd / p.price - 1) > .01 ? "gap" : ""}">(${pct(p.market.priceUsd / p.price - 1)} vs NAV)</span></div>` : `<div class="meta">No trading pool found on Base</div>`}
       </div>
-      <div class="amt">${p.usd != null ? usd(p.usd) + `<small>${p.tokens.toFixed(4)}</small>` : p.weightPct.toFixed(0) + "%"}</div>
+      <div class="amt">${p.usd != null ? usd(p.usd) + `<small>${p.tokens.toFixed(4)}</small>` : p.weightPct.toFixed(0) + "%"}
+        ${p.market ? `<a class="buy" href="${esc(p.buyUrl)}" target="_blank" rel="noopener">Buy ↗</a>` : ""}</div>
     </div>`).join("");
   $("result-receipt").innerHTML = `
     <div class="receipt">
