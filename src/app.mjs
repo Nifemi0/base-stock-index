@@ -40,16 +40,23 @@ async function tokenList() {
   return tokens.list;
 }
 
+// Pools are a bonus: if DexScreener fails, keep the last pools we read rather than telling
+// everyone nothing can be bought, and with none to fall back on, try again in 10 seconds.
+let lastMarkets = null;
 async function readAll() {
   const list = await tokenList();
-  // Prices (one Multicall on Base) and pools (DexScreener) at the same time. Pools are a bonus:
-  // if DexScreener is down, baskets still work without buy links.
+  let retrySoon = false;
+  // Prices (one Multicall on Base) and pools (DexScreener) at the same time.
   const [rows, markets] = await Promise.all([
     readPrices(list),
-    readMarkets(list.map((t) => t.contract_address)).catch((e) => { console.error("markets:", e.message); return new Map(); }),
+    readMarkets(list.map((t) => t.contract_address)).then((m) => (lastMarkets = m)).catch((e) => {
+      console.error("markets:", e.message);
+      retrySoon = !lastMarkets;
+      return lastMarkets ?? new Map();
+    }),
   ]);
   for (const r of rows) r.market = markets.get(r.contract.toLowerCase()) ?? null;
-  return { at: Date.now(), rows };
+  return { at: retrySoon ? Date.now() - PRICES_TTL_MS + 10_000 : Date.now(), rows };
 }
 
 // Served from memory; once it's a minute old the next caller still gets it at once while it refreshes.

@@ -29,6 +29,8 @@ export async function readMarkets(contracts) {
       });
     }
   }
+  // Every listed stock has had a pool since launch; an empty answer means DexScreener hiccuped.
+  if (contracts.length && !out.size) throw new Error("DexScreener returned no pools");
   return out;
 }
 
